@@ -17,6 +17,9 @@ query FamilySeriesGames($seriesId: ID!) {
             amountOfRatings
             amountOfComments
             averageRating
+            ageFrom
+            kidsAverageRating
+            amountOfKidsRatings
             coverImage {
                 id
             }

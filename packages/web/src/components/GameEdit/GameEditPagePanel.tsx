@@ -39,6 +39,7 @@ type LoadedGame = Pick<
     | 'bothRole'
     | 'hours'
     | 'days'
+    | 'ageFrom'
     | 'web'
     | 'photoAuthor'
     | 'galleryURL'
@@ -90,6 +91,7 @@ const toInitialValues = (game: LoadedGame): FormValues => ({
     bothRole: formatInt(game.bothRole),
     hours: formatInt(game.hours),
     days: formatInt(game.days),
+    ageFrom: formatInt(game.ageFrom),
     web: game.web ?? undefined,
     photoAuthor: game.photoAuthor ?? undefined,
     galleryUrl: game.galleryURL ?? undefined,

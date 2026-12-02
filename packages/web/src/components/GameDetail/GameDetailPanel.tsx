@@ -106,6 +106,8 @@ const emptyGame = {
     series: null,
     averageRating: 0,
     amountOfRatings: 0,
+    kidsAverageRating: 0,
+    amountOfKidsRatings: 0,
     ratingStats: [],
     similarGames: [],
     gamesOfAuthors: [],

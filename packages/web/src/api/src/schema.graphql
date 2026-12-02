@@ -335,6 +335,12 @@ input GameCatalogFilter {
     familyKeywords: Boolean
     "Games with at least one kids-scoped review."
     withKidsReviews: Boolean
+    "Games with at least one kids-program rating (`csld_rating.kids_rating`)."
+    withKidsRatings: Boolean
+    "Games carrying the 'Společná hra rodičů s dětmi' label — parents play together with the kids."
+    withParentsKidsLabel: Boolean
+    "Games suitable for a child of this age: the game's stated minimum age is at most this. Games without a stated age are excluded while the filter is set."
+    childAge: Int
     "Only games that belong to a series (recurring games)."
     inSeries: Boolean
 }
@@ -413,6 +419,12 @@ type Game {
     coverImage: Image
     photos: [Photo!]!
     allowedActions: [AllowedAction!]
+    "Minimum age the game is meant for (7 = '7+'); null when the author did not state it."
+    ageFrom: Int
+    "The children's accompanying program rated separately from the whole game: 0-100 average (0 = no kids rating)."
+    kidsAverageRating: Float!
+    "Number of kids-program ratings."
+    amountOfKidsRatings: Int!
 }
 
 type CommentsPaged {
@@ -563,6 +575,8 @@ type Rating {
     id: ID!
     rating: Int
     state: Int
+    "The children's accompanying program rating (1-10 scale like `rating`); null when the user did not rate it."
+    kidsRating: Int
     game: Game!
     user: User!
 }
@@ -631,6 +645,8 @@ type GameMutation {
     "Assign a game to a series (or unlink it). Authors may series-link the games they wrote, editors and admins any game."
     setGameSeries(input: SeriesAssignmentInput!): Game!
     rateGame(gameId: ID!, rating: Int): Game!
+    "Rate (or clear, with null) the children's accompanying program of a game — its own vote beside the usual rating, on the same csld_rating row."
+    rateGameKids(gameId: ID!, kidsRating: Int): Game!
     deleteGameRating(gameId: ID!, userId: ID): Game!
     setGamePlayedState(gameId: ID!, state: Int!): Game!
     createOrUpdateComment(gameId: ID!, comment: String!, kidsReview: Boolean): Game!
@@ -665,6 +681,8 @@ input CreateGameInput {
     photoAuthor: String
     galleryURL: String
     video: String
+    "Minimum age the game is meant for (7 = '7+'); null clears the value."
+    ageFrom: Int
     ratingsDisabled: Boolean
     commentsDisabled: Boolean
 }
@@ -691,6 +709,8 @@ input UpdateGameInput {
     photoAuthor: String
     galleryURL: String
     video: String
+    "Minimum age the game is meant for (7 = '7+'); null clears the value."
+    ageFrom: Int
     ratingsDisabled: Boolean
     commentsDisabled: Boolean
 }

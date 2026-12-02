@@ -9,6 +9,9 @@ fragment catalogGameData on Game {
     amountOfRatings
     amountOfPlayed
     averageRating
+    ageFrom
+    kidsAverageRating
+    amountOfKidsRatings
     coverImage {
         id
     }

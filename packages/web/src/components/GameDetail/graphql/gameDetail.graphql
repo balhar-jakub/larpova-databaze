@@ -19,6 +19,9 @@ query GameDetail($gameId: ID!) {
         amountOfPlayed
         commentsDisabled
         ratingsDisabled
+        ageFrom
+        kidsAverageRating
+        amountOfKidsRatings
         coverImage {
             id
         }
@@ -26,6 +29,7 @@ query GameDetail($gameId: ID!) {
             id
             rating
             state
+            kidsRating
         }
         labels {
             id

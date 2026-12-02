@@ -56,6 +56,7 @@ import {
 } from './userMutation.js';
 import {
   rateGameResolver,
+  rateGameKidsResolver,
   deleteGameRatingResolver,
   setGamePlayedStateResolver,
   createOrUpdateCommentResolver,
@@ -338,6 +339,7 @@ export const resolvers: any = {
     restoreGame: restoreGameResolver,
     setGameSeries: setGameSeriesResolver,
     rateGame: rateGameResolver,
+    rateGameKids: rateGameKidsResolver,
     deleteGameRating: deleteGameRatingResolver,
     setGamePlayedState: setGamePlayedStateResolver,
     createOrUpdateComment: createOrUpdateCommentResolver,

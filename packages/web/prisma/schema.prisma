@@ -118,6 +118,9 @@ model csld_game {
   cover_photo                                     Int?
   cover_image                                     Int?
   show_in_advertisements                          Boolean?               @default(false)
+  age_from                                        Int?
+  kids_average_rating                             Float?
+  amount_of_kids_ratings                          Int?                   @default(0)
   name                                            String?
   description                                     String?
   blueprint_path                                  String?
@@ -239,6 +242,7 @@ model csld_rating {
   added          DateTime?       @default(now()) @db.Timestamp(6)
   id             Int             @id @default(autoincrement())
   state          Int?
+  kids_rating    Int?
   by_author      Boolean?        @default(false)
   csld_game      csld_game?      @relation(fields: [game_id], references: [id], onDelete: Restrict, map: "csld_rating_game_fk")
   csld_csld_user csld_csld_user? @relation(fields: [user_id], references: [id], onDelete: Restrict, map: "csld_rating_user_fk")

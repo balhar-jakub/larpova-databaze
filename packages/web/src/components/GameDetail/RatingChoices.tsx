@@ -4,6 +4,8 @@ import { createUseStyles } from 'react-jss'
 import classNames from 'classnames'
 import { useTranslation } from 'src/lib/i18n'
 import {
+    UpdateGameKidsRatingMutation,
+    UpdateGameKidsRatingMutationVariables,
     UpdateGameRatingMutation,
     UpdateGameRatingMutationVariables,
 } from '../../graphql/__generated__/typescript-operations'
@@ -13,10 +15,14 @@ import { registerGTagEvent } from '../../utils/gtag'
 import { bandClassName, ratingIcon, ratingStyles } from '../common/GameRatingBox/GameRatingBox'
 
 const updateGameRatingGql = require('./graphql/updateGameRating.graphql')
+const updateGameKidsRatingGql = require('./graphql/updateGameKidsRating.graphql')
 
 interface Props {
     readonly gameId: string
     readonly rating: number
+    /** When set, the choice stores the kids-program rating — its own vote on the
+     * same rating row, counted separately from the whole-game rating. */
+    readonly kids?: boolean
 }
 
 const useStyles = createUseStyles({
@@ -56,8 +62,11 @@ const useStyles = createUseStyles({
  * "silně nedoporučuji" — and stores the 1-10 value that belongs to the level
  * (see RATING_BANDS). The stored scale is unchanged, so ratings made while the
  * input was ten stars still mean the same thing.
+ *
+ * With `kids`, the same five levels rate the children's accompanying program
+ * instead — rateGameKids keeps that vote separate from the whole-game rating.
  */
-const RatingChoices = ({ gameId, rating }: Props) => {
+const RatingChoices = ({ gameId, rating, kids }: Props) => {
     const client = useApolloClient()
     const classes = useStyles()
     const { t } = useTranslation('common')
@@ -71,14 +80,19 @@ const RatingChoices = ({ gameId, rating }: Props) => {
     const handleChange = (newRating: number) => {
         if (newRating !== rating) {
             setTmpValue(newRating)
-            client
-                .mutate<UpdateGameRatingMutation, UpdateGameRatingMutationVariables>({
-                    mutation: updateGameRatingGql,
-                    variables: { gameId, rating: newRating },
-                })
+            const mutation = kids
+                ? client.mutate<UpdateGameKidsRatingMutation, UpdateGameKidsRatingMutationVariables>({
+                      mutation: updateGameKidsRatingGql,
+                      variables: { gameId, kidsRating: newRating },
+                  })
+                : client.mutate<UpdateGameRatingMutation, UpdateGameRatingMutationVariables>({
+                      mutation: updateGameRatingGql,
+                      variables: { gameId, rating: newRating },
+                  })
+            mutation
                 .then(() =>
                     registerGTagEvent({
-                        action: 'rating_added',
+                        action: kids ? 'kids_rating_added' : 'rating_added',
                         category: 'contribution',
                         label: gameId,
                         value: newRating,
@@ -91,7 +105,7 @@ const RatingChoices = ({ gameId, rating }: Props) => {
 
     return (
         <div className={classes.wrapper}>
-            {currentRating ? t('GameDetail.changeRating') : t('GameDetail.rate')}
+            {currentRating ? t(kids ? 'GameDetail.changeKidsRating' : 'GameDetail.changeRating') : t(kids ? 'GameDetail.rateKids' : 'GameDetail.rate')}
             <br />
             {RATING_BANDS.map(({ recommendation, storedRating }) => {
                 const Icon = ratingIcon[recommendation]

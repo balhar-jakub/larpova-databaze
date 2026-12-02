@@ -82,6 +82,7 @@ export interface FormValues {
     coverImage?: string
     hasCoverImage?: boolean
     web?: string
+    ageFrom?: string
     photoAuthor?: string
     galleryUrl?: string
     video?: string
@@ -158,6 +159,7 @@ const createInputFromValues = (data: FormValues): CreateGameInput => ({
     days: convertInt(data.days),
     coverImage: convertFileInput(data.coverImage),
     web: data.web,
+    ageFrom: convertInt(data.ageFrom),
     photoAuthor: data.photoAuthor,
     galleryURL: data.galleryUrl,
     video: data.video,
@@ -412,17 +414,25 @@ const GameEditForm = ({
                                             </Col>
                                         </Row>
                                         <Row>
-                                            <Col md={6}>
+                                            <Col md={4}>
                                                 <FormTextInputField
                                                     name="hours"
                                                     placeholder={t('GameEdit.hours')}
                                                     validate={piValidator}
                                                 />
                                             </Col>
-                                            <Col md={6}>
+                                            <Col md={4}>
                                                 <FormTextInputField
                                                     name="days"
                                                     placeholder={t('GameEdit.days')}
+                                                    validate={piValidator}
+                                                />
+                                            </Col>
+                                            <Col md={4}>
+                                                <FormTextInputField
+                                                    name="ageFrom"
+                                                    placeholder={t('GameEdit.ageFrom')}
+                                                    hint={t('GameEdit.ageFromHint')}
                                                     validate={piValidator}
                                                 />
                                             </Col>

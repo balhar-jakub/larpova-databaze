@@ -17,8 +17,11 @@ import AuthorWarningPanel from './AuthorWarningPanel'
 import { InPlaceSignInContext } from '../../context/InPlaceSignInContext/InPlaceSignInContext'
 
 interface Props {
-    readonly game: Pick<Game, 'id' | 'averageRating' | 'amountOfRatings' | 'ratingStats' | 'ratingsDisabled'> & {
-        currentUsersRating?: Maybe<Pick<Rating, 'rating' | 'state'>>
+    readonly game: Pick<
+        Game,
+        'id' | 'averageRating' | 'amountOfRatings' | 'ratingStats' | 'ratingsDisabled' | 'kidsAverageRating' | 'amountOfKidsRatings'
+    > & {
+        currentUsersRating?: Maybe<Pick<Rating, 'rating' | 'state' | 'kidsRating'>>
         authors: Array<Pick<User, 'id'>>
     }
 }
@@ -75,6 +78,38 @@ const useStyles = createUseStyles({
         fontSize: '0.75rem',
         color: darkTheme.text,
     },
+    // The separate kids-program aggregate, shown under the game's own box only
+    // when somebody has actually rated the kids program.
+    kidsBox: {
+        marginTop: 12,
+        marginBottom: 6,
+    },
+    kidsBoxTitle: {
+        display: 'block',
+        fontSize: '0.72rem',
+        color: darkTheme.textGreenDark,
+        fontWeight: 600,
+        marginBottom: 4,
+    },
+    // The kids-program rating input: the same five levels as the main rating,
+    // visually separated so it does not read as a second chance to rate the game.
+    kidsRatingBlock: {
+        marginTop: 18,
+        paddingTop: 14,
+        borderTop: `1px solid ${darkTheme.backgroundControl}`,
+        textAlign: 'left' as const,
+    },
+    kidsRatingTitle: {
+        display: 'block',
+        fontWeight: 600,
+        fontSize: '0.8rem',
+        marginBottom: 4,
+    },
+    kidsRatingHint: {
+        fontSize: '0.72rem',
+        color: darkTheme.text,
+        margin: '0 0 8px',
+    },
     signInButton: {
         border: 0,
         background: 'transparent',
@@ -89,7 +124,17 @@ const useStyles = createUseStyles({
 })
 
 export const GameRatingPanel = ({
-    game: { id: gameId, averageRating, amountOfRatings, ratingStats, currentUsersRating, authors, ratingsDisabled },
+    game: {
+        id: gameId,
+        averageRating,
+        amountOfRatings,
+        ratingStats,
+        currentUsersRating,
+        authors,
+        ratingsDisabled,
+        kidsAverageRating,
+        amountOfKidsRatings,
+    },
 }: Props) => {
     const classes = useStyles()
     const { t } = useTranslation('common')
@@ -121,6 +166,7 @@ export const GameRatingPanel = ({
     const ratingNum = currentUsersRating?.rating ?? 0
     const rating = ratingNum ? t(recommendationKey(getRecommendationForTenPointRating(ratingNum))) : '-'
     const ratingState = currentUsersRating?.state ?? 0
+    const kidsRatingNum = currentUsersRating?.kidsRating ?? 0
     const currentUserId = loggedInUser?.id
     const isAuthorWarningShown =
         !!currentUserId && authors.map(({ id }) => id).includes(currentUserId) && !selfRatingDismissed
@@ -139,6 +185,16 @@ export const GameRatingPanel = ({
                         <span className={classes.yourRating}>{t('GameDetail.yourRating', { rating })}</span>
                     )}
                     {loggedInUser && <RatingStateButtons gameId={gameId} state={ratingState} />}
+                    {(amountOfKidsRatings ?? 0) > 0 && (
+                        <div className={classes.kidsBox}>
+                            <span className={classes.kidsBoxTitle}>{t('GameDetail.kidsProgram')}</span>
+                            <GameRatingBox
+                                amountOfRatings={amountOfKidsRatings ?? 0}
+                                rating={kidsAverageRating}
+                                size="small"
+                            />
+                        </div>
+                    )}
                 </Col>
                 <Col xs={7} className={classes.right}>
                     {recommendationBands.map(band => (
@@ -170,7 +226,17 @@ export const GameRatingPanel = ({
                 <AuthorWarningPanel onDismiss={() => setSelfRatingDismissed(true)} />
             )}
             {currentUserId && !ratingsDisabled && !isAuthorWarningShown && (
-                <RatingChoices gameId={gameId} rating={ratingNum} />
+                <>
+                    <RatingChoices gameId={gameId} rating={ratingNum} />
+                    {/* The children's accompanying program gets its own vote —
+                        a parent can rate just the kids program of a big larp
+                        (PP, Helmáč…) without judging the whole event. */}
+                    <div className={classes.kidsRatingBlock}>
+                        <span className={classes.kidsRatingTitle}>{t('GameDetail.kidsRatingTitle')}</span>
+                        <p className={classes.kidsRatingHint}>{t('GameDetail.kidsRatingHint')}</p>
+                        <RatingChoices gameId={gameId} rating={kidsRatingNum} kids />
+                    </div>
+                </>
             )}
         </div>
     )
