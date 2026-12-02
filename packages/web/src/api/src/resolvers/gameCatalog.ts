@@ -66,6 +66,15 @@ export interface CatalogFilter {
   familyKeywords?: boolean | null;
   /** Games with at least one kids-scoped review (`csld_comment.kids_review`). */
   withKidsReviews?: boolean | null;
+  /** Games with at least one kids-program rating (`csld_rating.kids_rating`). */
+  withKidsRatings?: boolean | null;
+  /** Games carrying the "Společná hra rodičů s dětmi" label — parents play
+   * together with the kids, not just accompany them. */
+  withParentsKidsLabel?: boolean | null;
+  /** Games suitable for a child of this age: the stated minimum age is at most
+   * this (the family view's "suitable for age X" — the price-slider analogue).
+   * Games without a stated age are excluded while the filter is set. */
+  childAge?: number | null;
   /** Games belonging to a series (recurring games) — the family view groups by series. */
   inSeries?: boolean | null;
 }
@@ -96,6 +105,14 @@ export const FAMILY_KEYWORD_PATTERNS = [
   'dětsk', ' pro děti', 'dítě', 'děti', 'rodinn', 'mladistv',
   ' od ', ' let', 'věk', 'dětský program', 'program pro děti', 'hlídání dětí',
 ] as const;
+
+/**
+ * The label the family view's "Společná hra rodičů s dětmi" chip filters on.
+ * The migration (`…add_family_kids_rating_age`) creates it; matching by NAME
+ * rather than by a hardcoded id keeps the chip working no matter what
+ * autoincrement value the label got in each environment.
+ */
+export const FAMILY_TOGETHER_LABEL_NAME = 'Společná hra rodičů s dětmi';
 
 const NO_DAYS: Prisma.csld_gameWhereInput = { OR: [{ days: null }, { days: 0 }] };
 
@@ -235,6 +252,20 @@ function familyGuards(filter: CatalogFilter): Prisma.csld_gameWhereInput[] {
       },
     ],
     [filter.withKidsReviews, { csld_comment: { some: { is_hidden: false, kids_review: true } } }],
+    [filter.withKidsRatings, { csld_rating: { some: { kids_rating: { not: null } } } }],
+    [
+      filter.withParentsKidsLabel,
+      { csld_game_has_label: { some: { csld_label: { name: FAMILY_TOGETHER_LABEL_NAME } } } },
+    ],
+    // Two ANDed conditions instead of one `{ not: null, lte: x }`: the nullable
+    // int filter composes them the same way, but split rows read as exactly
+    // what they mean — an age must be stated AND at most the child's age.
+    [
+      filter.childAge != null,
+      {
+        AND: [{ age_from: { not: null } }, { age_from: { lte: filter.childAge ?? 0 } }],
+      },
+    ],
     [filter.inSeries, { series_id: { not: null } }],
   ];
   return rows.filter(([on]) => on).map(([, guard]) => guard);
@@ -509,10 +540,64 @@ export async function catalogResolver(
 }
 
 /**
+ * How far back a series may last have run to stay in the TOP ladder. An event
+ * that ended years ago most likely has no continuation to look forward to — a
+ * parent choosing "where to go this year" cannot use a 4-year-old classic.
+ * Game year and calendar events are both "activity": a recent instalment whose
+ * year nobody filled in still shows up through its event date.
+ */
+export const LADDER_RECENCY_YEARS = 2;
+
+/** Latest activity year of one series row: max of instalment years and the
+ * years of the instalments' calendar events; null when the series carries
+ * no date information at all. */
+export function latestActivityYearOf(
+  row: {
+    csld_game: {
+      year: number | null;
+      csld_game_has_event: { event: { from: Date | string | null } | null }[];
+    }[];
+  },
+): number | null {
+  let latest: number | null = null;
+  for (const game of row.csld_game) {
+    for (const candidate of [
+      game.year,
+      ...game.csld_game_has_event.map((link) =>
+        link.event?.from ? new Date(link.event.from).getUTCFullYear() : null,
+      ),
+    ]) {
+      if (candidate != null && (latest == null || candidate > latest)) latest = candidate;
+    }
+  }
+  return latest;
+}
+
+/** Drop series whose latest activity is older than the cutoff year. Pure, so
+ * the recency filter is exercised by a unit test even on the empty CI database
+ * (the resolver itself short-circuits on an empty id list). */
+export function seriesWithinRecency(
+  rows: {
+    csld_game: {
+      year: number | null;
+      csld_game_has_event: { event: { from: Date | string | null } | null }[];
+    }[];
+  }[],
+  cutoffYear: number,
+): typeof rows {
+  return rows
+    .map((r) => ({ row: r, latest: latestActivityYearOf(r) }))
+    .filter(({ latest }) => latest != null && latest >= cutoffYear)
+    .map(({ row }) => row);
+}
+
+/**
  * TOP series for children/families: series that contain at least one game
  * matching the (optional) catalog filter — `familyKeywords` by default — ranked
  * by the series-wide Bayesian average rating (see `normalizeSeries`), rated
- * series first, unrated last. The /rodiny view's "Žebříček TOP larpů pro děti".
+ * series first, unrated last. Only series with activity within the last
+ * `LADDER_RECENCY_YEARS` years qualify. The /rodiny view's "Žebříček TOP larpů
+ * pro děti".
  */
 export async function topFamilySeriesResolver(
   _parent: unknown,
@@ -523,6 +608,7 @@ export async function topFamilySeriesResolver(
   const limit = Math.min(Math.max(1, args.limit ?? 10), 50);
   const filter: CatalogFilter = { familyKeywords: true, minRatings: 3, ...(args.filter ?? {}) };
   const where = buildCatalogWhere(filter, {}, null);
+  const cutoffYear = new Date().getUTCFullYear() - LADDER_RECENCY_YEARS;
 
   const seriesIds = (
     await ctx.db.csld_game.findMany({
@@ -547,13 +633,14 @@ export async function topFamilySeriesResolver(
           csld_game_has_author: { include: { csld_csld_user: true } },
           csld_game_has_group: { include: { csld_csld_group: true } },
           csld_image_csld_game_cover_imageTocsld_image: true,
+          csld_game_has_event: { include: { event: { select: { from: true } } } },
         },
       },
     },
   });
 
-  const series = rows
-    .map((r) => normalizeSeries(r))
+  const series = seriesWithinRecency(rows as never, cutoffYear)
+    .map((row) => normalizeSeries(row))
     .filter(Boolean)
     .map((s: any) => ({
       series: s,

@@ -21,6 +21,7 @@ query LoadGameForEdit($gameId: ID!) {
         bothRole
         hours
         days
+        ageFrom
         web
         photoAuthor
         galleryURL

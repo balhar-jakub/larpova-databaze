@@ -82,6 +82,9 @@ const gamesData: QueryAnswer = {
                         players: 12,
                         hours: 6,
                         days: null,
+                        ageFrom: 7,
+                        kidsAverageRating: 80,
+                        amountOfKidsRatings: 2,
                         labels: [],
                         authors: [],
                         groups: [],
@@ -108,7 +111,7 @@ const eventsData: QueryAnswer = {
                     from: '2027-07-01',
                     to: '2027-07-07',
                     loc: 'Les',
-                    web: null,
+                    web: 'https://tabor.test',
                     registrationUrl: 'https://reg.test',
                     registrationOpen: true,
                     registrationStatus: null,
@@ -260,6 +263,15 @@ describe('FamilyKidsPanel', () => {
         render(<FamilyKidsPanel />)
         await new Promise((r) => setTimeout(r, 100))
         expect(await screen.findByText('Rodinný larp')).toBeTruthy()
+        // The stated minimum age shows as the "7+" badge; the kids-program
+        // aggregate appears on the card once it has any votes.
+        expect(screen.getAllByText('7+').length).toBeGreaterThan(0)
+        expect(screen.getAllByText('dětský program:', { exact: false }).length).toBeGreaterThan(0)
+        // The events panel links to the event detail, the event web and the
+        // registration form.
+        expect(screen.getAllByText('detail akce »').length).toBeGreaterThan(0)
+        expect(screen.getByText('web akce')).toBeTruthy()
+        expect(screen.getByText('přihlásit se')).toBeTruthy()
         expect(screen.getByText('Dětský tábor')).toBeTruthy()
         expect(screen.getByText('Florie')).toBeTruthy()
         // The events query asked for kidsProgram events only.
@@ -279,7 +291,26 @@ describe('FamilyKidsPanel', () => {
         const vars = (clientMock.query.mock.calls.find(
             (c) => 'order' in ((c[0] as { variables?: Record<string, unknown> }).variables ?? {}),
         )![0] as unknown as { variables: { filter: Record<string, unknown> } }).variables.filter
-        expect(vars.withKidsReviews).toBe(true)
+        expect(vars.withKidsRatings).toBe(true)
+
+        fireEvent.click(screen.getByText('S dětskou recenzí (textem)'))
+        await waitFor(() => {
+            const calls = clientMock.query.mock.calls.filter(
+                (c) => 'order' in ((c[0] as { variables?: Record<string, unknown> }).variables ?? {}),
+            )
+            const last = (calls[calls.length - 1][0] as unknown as { variables: { filter: Record<string, unknown> } }).variables.filter
+            expect(last.withKidsReviews).toBe(true)
+        })
+
+        // The age filter works like a price: games without a stated minimum age drop out.
+        fireEvent.change(screen.getByLabelText('Věk dítěte'), { target: { value: '7' } })
+        await waitFor(() => {
+            const calls = clientMock.query.mock.calls.filter(
+                (c) => 'order' in ((c[0] as { variables?: Record<string, unknown> }).variables ?? {}),
+            )
+            const last = (calls[calls.length - 1][0] as unknown as { variables: { filter: Record<string, unknown> } }).variables.filter
+            expect(last.childAge).toBe(7)
+        })
 
         fireEvent.click(screen.getByText('Malá skupina (do 15 hráčů)'))
         fireEvent.click(screen.getByText('Jeden den'))

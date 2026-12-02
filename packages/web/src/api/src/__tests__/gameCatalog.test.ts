@@ -10,7 +10,11 @@ import {
   durationWhere,
   catalogOrderBy,
   FAMILY_KEYWORD_PATTERNS,
+  FAMILY_TOGETHER_LABEL_NAME,
   labelFacets,
+  latestActivityYearOf,
+  LADDER_RECENCY_YEARS,
+  seriesWithinRecency,
 } from '../resolvers/gameCatalog';
 
 // Shared with the topFamilySeries describe (fixtures are created in the
@@ -595,6 +599,41 @@ describe('game catalog — against the database', () => {
       }
     });
 
+    test('a series whose last instalment is older than 2 years stays out of the ladder', async () => {
+      // The ladder is for "where do we go this year": a series that last ran
+      // years ago may have a great rating but no continuation to look forward to.
+      const oldToken = `RodinaStara${fixtureStamp()}`;
+      const oldSeries = await prisma.csld_series.create({
+        data: { name: `${oldToken} stará`, added_by: userId },
+      });
+      const oldGame = await prisma.csld_game.create({
+        data: {
+          name: `${oldToken} rodinná 2019`,
+          deleted: false,
+          year: 2019,
+          description: 'Hra pro děti a celou rodinu, dětský program.',
+          series_id: oldSeries.id,
+          amount_of_ratings: 9,
+          total_rating: 800,
+          average_rating: 88.89,
+        },
+      });
+      try {
+        const res = await executeQuery(
+          gameCatalogServer!,
+          `query T { games { topFamilySeries(offset: 0, limit: 50) { totalAmount series { id } } } }`,
+        );
+        expect(res.errors).toBeUndefined();
+        const ids = (res.data as any).games.topFamilySeries.series.map((s: any) => String(s.id));
+        expect(ids).not.toContain(String(oldSeries.id));
+        // …while the fixture series (2024/2025) is still in
+        expect(ids).toContain(String(gameCatalogSeriesId));
+      } finally {
+        await prisma.csld_game.delete({ where: { id: oldGame.id } });
+        await prisma.csld_series.delete({ where: { id: oldSeries.id } });
+      }
+    });
+
     test('a filter that matches no family game answers an empty ladder', async () => {
       // No game carries 999999 ratings: buildCatalogWhere matches nothing.
       const res = await executeQuery(
@@ -682,6 +721,65 @@ describe('game catalog — remaining order and filter branches', () => {
   test('inSeries requires a series link', () => {
     const where = buildCatalogWhere({ inSeries: true }) as any;
     expect(where.AND).toContainEqual({ series_id: { not: null } });
+  });
+
+  test('withKidsRatings requires a rating row with a kids vote', () => {
+    const where = buildCatalogWhere({ withKidsRatings: true }) as any;
+    expect(where.AND).toContainEqual({ csld_rating: { some: { kids_rating: { not: null } } } });
+  });
+
+  test('withParentsKidsLabel filters on the label by NAME, not by id', () => {
+    const where = buildCatalogWhere({ withParentsKidsLabel: true }) as any;
+    expect(where.AND).toContainEqual({
+      csld_game_has_label: { some: { csld_label: { name: FAMILY_TOGETHER_LABEL_NAME } } },
+    });
+    // unset → no label-name condition
+    const unset = buildCatalogWhere({ withParentsKidsLabel: undefined }) as any;
+    expect(unset.AND.some((c: any) => c.csld_game_has_label?.some?.csld_label?.name)).toBe(false);
+  });
+
+  test('childAge keeps only games with a stated age at most the child age', () => {
+    const where = buildCatalogWhere({ childAge: 7 }) as any;
+    const ageCondition = where.AND.find((c: any) => c.AND) as any;
+    expect(ageCondition).toEqual({
+      AND: [{ age_from: { not: null } }, { age_from: { lte: 7 } }],
+    });
+    // unset → no age condition at all
+    const unsetWhere = buildCatalogWhere({ childAge: undefined }) as any;
+    expect(unsetWhere.AND.find((c: any) => c.AND)).toBeUndefined();
+  });
+
+  test('latestActivityYearOf takes the max of instalment years and event dates', () => {
+    expect(latestActivityYearOf({ csld_game: [] })).toBeNull();
+    expect(latestActivityYearOf({ csld_game: [{ year: null, csld_game_has_event: [] }] })).toBeNull();
+    expect(latestActivityYearOf({ csld_game: [{ year: 2020, csld_game_has_event: [] }] })).toBe(2020);
+    // an event in a year later than any instalment year counts as activity
+    expect(
+      latestActivityYearOf({
+        csld_game: [
+          { year: 2022, csld_game_has_event: [{ event: { from: new Date('2026-03-15T00:00:00Z') } }] },
+        ],
+      }),
+    ).toBe(2026);
+    // null/missing event dates are ignored
+    expect(
+      latestActivityYearOf({
+        csld_game: [{ year: 2024, csld_game_has_event: [{ event: null }, { event: { from: null } }] }],
+      }),
+    ).toBe(2024);
+  });
+
+  test('seriesWithinRecency drops series that last ran before the cutoff', () => {
+    const recent = { csld_game: [{ year: 2026, csld_game_has_event: [] }] };
+    const old = { csld_game: [{ year: 2019, csld_game_has_event: [] }] };
+    const undated = { csld_game: [{ year: null, csld_game_has_event: [{ event: { from: null } }] }] };
+    const cutoff = new Date().getUTCFullYear() - LADDER_RECENCY_YEARS;
+    expect(LADDER_RECENCY_YEARS).toBe(2);
+    // a recent calendar event keeps a series whose instalment years are old
+    const oldButScheduled = {
+      csld_game: [{ year: 2015, csld_game_has_event: [{ event: { from: new Date(`${cutoff}-06-01T00:00:00Z`) } }] }],
+    };
+    expect(seriesWithinRecency([recent, old, undated, oldButScheduled], cutoff)).toEqual([recent, oldButScheduled]);
   });
 
   test('family filters combine with the other guards', () => {

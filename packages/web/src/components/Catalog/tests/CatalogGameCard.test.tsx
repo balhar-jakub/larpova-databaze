@@ -35,6 +35,8 @@ const baseGame = {
     amountOfComments: 154,
     amountOfRatings: 240,
     amountOfPlayed: 210,
+    kidsAverageRating: 0,
+    amountOfKidsRatings: 0,
     averageRating: 94.4,
     coverImage: { __typename: 'Image' as const, id: '184916' },
     labels: [

@@ -56,6 +56,11 @@
     "GameDetail": {
         "rate": "Your rating:",
         "changeRating": "Change your rating:",
+        "rateKids": "Rate the kids program:",
+        "changeKidsRating": "Change your kids-program rating:",
+        "kidsProgram": "Kids program",
+        "kidsRatingTitle": "Children's accompanying program",
+        "kidsRatingHint": "Rated separately from the whole game — for larps where children are participants, not just an escort.",
         "updateComment": "Update your comment",
         "deleteComment": "Delete your comment",
         "addComment": "Add your comment",
@@ -422,7 +427,9 @@
         "showFields": "Show more fields",
         "mediaFields": "Photo gallery, video and photo credit",
         "coverNudge": "Games with a photo are more visible in lists and cards.",
-        "settingsToggle": "Disable ratings and comments"
+        "settingsToggle": "Disable ratings and comments",
+        "ageFrom": "Minimum age (7 = 7+)",
+        "ageFromHint": "The lowest age the game is meant for. Parents then filter games suitable for a child of age X."
     },
     "LabelsEditColumn": {
         "requiredLabelsSection": "Required labels",

@@ -19,6 +19,8 @@ jest.unstable_mockModule('src/utils/gtag', () => ({
 const translations: Record<string, string> = {
     'GameDetail.rate': 'Vaše hodnocení je:',
     'GameDetail.changeRating': 'Změnit hodnocení:',
+    'GameDetail.rateKids': 'Hodnotit dětský program:',
+    'GameDetail.changeKidsRating': 'Změnit hodnocení dětského programu:',
     'Rating.stronglyRecommended': 'Silně doporučuji',
     'Rating.recommended': 'Spíše doporučuji',
     'Rating.neutral': 'Neutrální',
@@ -137,5 +139,30 @@ describe('RatingChoices', () => {
         expect(mutate).not.toHaveBeenCalled()
         // No mutation, no event.
         expect(gtagEvents).toEqual([])
+    })
+
+    describe('the kids-program variant', () => {
+        it('asks for a kids rating when none is stored and offers the change once one is', async () => {
+            render(<RatingChoices gameId="42" rating={0} kids />)
+            expect(await screen.findByText('Hodnotit dětský program:')).toBeTruthy()
+
+            const { unmount } = render(<RatingChoices gameId="42" rating={8} kids />)
+            expect(await screen.findByText('Změnit hodnocení dětského programu:')).toBeTruthy()
+            unmount()
+        })
+
+        it('sends rateGameKids with kidsRating and a kids GA event', async () => {
+            render(<RatingChoices gameId="42" rating={0} kids />)
+
+            fireEvent.click(await screen.findByRole('button', { name: 'Silně doporučuji' }))
+            await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1))
+            /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+            expect((mutate.mock.calls[0] as any)[0].variables).toEqual({ gameId: '42', kidsRating: 10 })
+            await waitFor(() =>
+                expect(gtagEvents).toEqual([
+                    { action: 'kids_rating_added', category: 'contribution', label: '42', value: 10 },
+                ]),
+            )
+        })
     })
 })

@@ -20,6 +20,7 @@ const stamp = fixtureStamp();
 const marker = `gmut-guard-${stamp}`;
 
 const RATE = `mutation R($g: ID!, $r: Int) { game { rateGame(gameId: $g, rating: $r) { id amountOfRatings } } }`;
+const RATE_KIDS = `mutation RK($g: ID!, $r: Int) { game { rateGameKids(gameId: $g, kidsRating: $r) { id amountOfKidsRatings kidsAverageRating } } }`;
 const PLAYED = `mutation P($g: ID!, $s: Int!) { game { setGamePlayedState(gameId: $g, state: $s) { id } } }`;
 const COMMENT = `mutation CM($g: ID!, $c: String!) { game { createOrUpdateComment(gameId: $g, comment: $c) { id } } }`;
 const DELETE_COMMENT = `mutation D($c: ID!) { game { deleteComment(commentId: $c) { id } } }`;
@@ -153,6 +154,8 @@ describe('rateGame arms', () => {
     expect(row!.average_rating).toBe(0);
     expect(row!.total_rating).toBe(0);
     expect(row!.amount_of_ratings).toBe(0);
+    expect(row!.kids_average_rating).toBe(0);
+    expect(row!.amount_of_kids_ratings).toBe(0);
   });
 
   it('upserts an existing rating (update arm) and recalculates', async () => {
@@ -165,6 +168,75 @@ describe('rateGame arms', () => {
     expect(row!.rating).toBe(9);
     expect(row!.state).toBe(2); // PLAYED when a rating is given
     expect((res.data as any).game.rateGame.amountOfRatings).toBe(1);
+  });
+});
+
+describe('rateGameKids arms', () => {
+  it('rejects a malformed gameId', async () => {
+    const res = await executeQuery(server, RATE_KIDS, { g: 'x', r: 5 }, meCtx());
+    expect(res.errors?.[0]?.message).toContain('Invalid gameId');
+  });
+
+  it('refuses a ratings-disabled game (the same guard as rateGame)', async () => {
+    const disabledGame = await prisma.csld_game.create({
+      data: { name: `${marker} dětský-disabled`, deleted: false, ratingsdisabled: true },
+    });
+    try {
+      const res = await executeQuery(server, RATE_KIDS, { g: String(disabledGame.id), r: 5 }, meCtx());
+      expect(res.errors?.[0]?.extensions?.code).toBe('RATINGS_DISABLED');
+      expect(await prisma.csld_rating.count({ where: { game_id: disabledGame.id } })).toBe(0);
+    } finally {
+      await prisma.csld_game.delete({ where: { id: disabledGame.id } });
+    }
+  });
+
+  it('creates its own vote on a fresh row, counted separately from the main rating', async () => {
+    await prisma.csld_rating.deleteMany({ where: { game_id: gameId, user_id: userId } });
+    const res = await executeQuery(server, RATE_KIDS, { g: String(gameId), r: 9 }, meCtx());
+    expect(res.errors).toBeUndefined();
+    expect((res.data as any).game.rateGameKids.amountOfKidsRatings).toBe(1);
+    expect((res.data as any).game.rateGameKids.kidsAverageRating).toBe(90);
+    const row = await prisma.csld_rating.findUnique({
+      where: { game_id_user_id: { game_id: gameId, user_id: userId } },
+    });
+    expect(row!.kids_rating).toBe(9);
+    // a kids-only rating does not claim the game was played
+    expect(row!.state).toBeNull();
+    expect(row!.rating).toBeNull();
+    const game = await prisma.csld_game.findUnique({ where: { id: gameId } });
+    expect(game!.kids_average_rating).toBe(90);
+    expect(game!.amount_of_kids_ratings).toBe(1);
+    expect(game!.amount_of_ratings).toBe(0);
+  });
+
+  it('updates an existing vote (update arm)', async () => {
+    const res = await executeQuery(server, RATE_KIDS, { g: String(gameId), r: 6 }, meCtx());
+    expect(res.errors).toBeUndefined();
+    const row = await prisma.csld_rating.findUnique({
+      where: { game_id_user_id: { game_id: gameId, user_id: userId } },
+    });
+    expect(row!.kids_rating).toBe(6);
+    const game = await prisma.csld_game.findUnique({ where: { id: gameId } });
+    expect(game!.kids_average_rating).toBe(60);
+    expect(game!.amount_of_kids_ratings).toBe(1);
+  });
+
+  it('clearing the kids vote keeps the main rating on the row', async () => {
+    // A user who rated the whole game AND the kids program, then unchecks kids.
+    await prisma.csld_rating.deleteMany({ where: { game_id: gameId, user_id: userId } });
+    await prisma.csld_rating.create({ data: { game_id: gameId, user_id: userId, rating: 8, state: 2, kids_rating: 9 } });
+    const res = await executeQuery(server, RATE_KIDS, { g: String(gameId), r: null }, meCtx());
+    expect(res.errors).toBeUndefined();
+    const row = await prisma.csld_rating.findUnique({
+      where: { game_id_user_id: { game_id: gameId, user_id: userId } },
+    });
+    expect(row!.kids_rating).toBeNull();
+    expect(row!.rating).toBe(8); // the whole-game rating survives the clear
+    const game = await prisma.csld_game.findUnique({ where: { id: gameId } });
+    expect(game!.kids_average_rating).toBe(0);
+    expect(game!.amount_of_kids_ratings).toBe(0);
+    expect(game!.amount_of_ratings).toBe(1);
+    expect(game!.average_rating).toBe(80);
   });
 });
 
@@ -243,9 +315,9 @@ describe('deleteGameRating arms', () => {
 
 describe('create/update optional-field mapping (the ?? arms)', () => {
   const FULL_CREATE = `
-    mutation C($input: CreateGameInput!) { game { createGame(input: $input) { id name year players menRole womenRole bothRole hours days web galleryURL photoAuthor ratingsDisabled commentsDisabled } } }`;
+    mutation C($input: CreateGameInput!) { game { createGame(input: $input) { id name year players menRole womenRole bothRole hours days web galleryURL photoAuthor ageFrom ratingsDisabled commentsDisabled } } }`;
   const FULL_UPDATE = `
-    mutation U($input: UpdateGameInput!) { game { updateGame(input: $input) { id year players menRole womenRole bothRole hours days web galleryURL photoAuthor ratingsDisabled commentsDisabled } } }`;
+    mutation U($input: UpdateGameInput!) { game { updateGame(input: $input) { id year players menRole womenRole bothRole hours days web galleryURL photoAuthor ageFrom ratingsDisabled commentsDisabled } } }`;
 
   it('createGame maps every optional field when all are provided', async () => {
     const res = await executeQuery(
@@ -262,7 +334,7 @@ describe('create/update optional-field mapping (the ?? arms)', () => {
           newLabels: [],
           year: 2077, players: 30, menRole: 5, womenRole: 5, bothRole: 0,
           hours: 6, days: 2, web: 'https://example.com', galleryURL: 'https://g.example',
-          photoAuthor: 'Fotograf', ratingsDisabled: true, commentsDisabled: true,
+          ageFrom: 7, photoAuthor: 'Fotograf', ratingsDisabled: true, commentsDisabled: true,
         },
       },
       meCtx(),
@@ -271,6 +343,7 @@ describe('create/update optional-field mapping (the ?? arms)', () => {
     const g = (res.data as any).game.createGame;
     expect(g.year).toBe(2077);
     expect(g.players).toBe(30);
+    expect(g.ageFrom).toBe(7);
     expect(g.ratingsDisabled).toBe(true);
     expect(g.commentsDisabled).toBe(true);
     const createdId = parseInt(g.id, 10);
@@ -294,7 +367,7 @@ describe('create/update optional-field mapping (the ?? arms)', () => {
           newLabels: [],
           year: 2088, players: 12, menRole: 1, womenRole: 2, bothRole: 3,
           hours: 4, days: 1, web: 'https://web.example', galleryURL: 'https://gl.example',
-          photoAuthor: 'Autoři fotek', ratingsDisabled: false, commentsDisabled: false,
+          ageFrom: 9, photoAuthor: 'Autoři fotek', ratingsDisabled: false, commentsDisabled: false,
         },
       },
       meCtx(), // the author (author link exists from beforeAll)
@@ -303,6 +376,7 @@ describe('create/update optional-field mapping (the ?? arms)', () => {
     const g = (res.data as any).game.updateGame;
     expect(g.year).toBe(2088);
     expect(g.players).toBe(12);
+    expect(g.ageFrom).toBe(9);
     expect(g.photoAuthor).toBe('Autoři fotek');
   });
 });

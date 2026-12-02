@@ -23,6 +23,7 @@ import {
 } from '../../graphql/__generated__/typescript-operations'
 import { GameRatingBox } from '../common/GameRatingBox/GameRatingBox'
 import { GameLink } from '../common/GameLink/GameLink'
+import EventLink from '../common/EventLink/EventLink'
 import { sanitizeHtml } from '../../utils/sanitizeHtml'
 import UserLink from '../common/UserLink/UserLink'
 
@@ -90,6 +91,14 @@ const useStyles = createUseStyles({
         },
     },
     on: {},
+    ageSelect: {
+        background: darkTheme.backgroundControl,
+        color: darkTheme.backgroundAlmostNearWhite,
+        border: `1px solid ${darkTheme.backgroundControl}`,
+        borderRadius: 20,
+        padding: '7px 10px',
+        fontSize: '0.82rem',
+    },
     kpis: {
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
@@ -148,6 +157,24 @@ const useStyles = createUseStyles({
     body: { padding: '10px 12px 12px', flex: 1 },
     name: { margin: '0 0 4px', fontSize: '0.95rem', '& a': { color: darkTheme.textGreenDark } },
     meta: { fontSize: '0.7rem', color: darkTheme.textOnLightLighter, marginBottom: 6 },
+    ageBadge: {
+        background: darkTheme.backgroundControl,
+        color: '#fff',
+        borderRadius: 4,
+        padding: '1px 6px',
+        fontWeight: 700,
+        marginRight: 6,
+    },
+    kidsRatingMeta: {
+        fontSize: '0.7rem',
+        color: '#0b7a66',
+        fontWeight: 600,
+        marginBottom: 6,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        flexWrap: 'wrap',
+    },
     seriesLink: {
         fontSize: '0.7rem',
         color: darkTheme.textGreenDark,
@@ -159,6 +186,13 @@ const useStyles = createUseStyles({
     closed: { background: '#f6dfe0', color: '#8c2430' },
     upcoming: { background: '#e3edf7', color: '#2f5d8a' },
     none: { background: '#ececec', color: '#777' },
+    eventLinks: { display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 6 },
+    eventLink: {
+        fontSize: '0.75rem',
+        color: darkTheme.textGreenDark,
+        textDecoration: 'underline',
+        cursor: 'pointer',
+    },
     loading: { color: darkTheme.textLighter, padding: '20px 0' },
     seriesDrawer: {
         marginTop: 14,
@@ -246,18 +280,27 @@ const durationOf = (g: { hours?: number | null; days?: number | null }) => {
     return '—'
 }
 
-type ChipKey = 'family' | 'kidsReviews' | 'small' | 'oneDay' | 'noAction'
+type ChipKey = 'family' | 'together' | 'kidsRatings' | 'kidsReviews' | 'small' | 'oneDay' | 'noAction'
+
+/** Ages the "pro dítě ve věku" select offers; undefined = no age filter. */
+const AGE_CHOICES = [undefined, 3, 6, 7, 9, 12, 15] as const
 
 const FamilyKidsPanel = () => {
     const classes = useStyles()
     const client = useApolloClient()
     const [chips, setChips] = useState<Record<ChipKey, boolean>>({
         family: true,
+        together: false,
+        kidsRatings: false,
         kidsReviews: false,
         small: false,
         oneDay: false,
         noAction: false,
     })
+    // The lowest age the viewer is looking a game for — the price-slider
+    // analogue: games whose stated minimum age is higher are filtered out,
+    // and games with no stated age disappear while an age is chosen.
+    const [childAge, setChildAge] = useState<number | undefined>(undefined)
     const [games, setGames] = useState<FamilyGamesQueryData | null>(null)
     const [events, setEvents] = useState<FamilyEventsQuery['eventCalendar'] | null>(null)
     const [series, setSeries] = useState<SeriesDetail | null>(null)
@@ -272,7 +315,10 @@ const FamilyKidsPanel = () => {
         setLoading(true)
         const filter: FamilyGamesQueryVariables['filter'] = {
             familyKeywords: chips.family || undefined,
+            withParentsKidsLabel: chips.together || undefined,
+            withKidsRatings: chips.kidsRatings || undefined,
             withKidsReviews: chips.kidsReviews || undefined,
+            childAge: childAge ?? undefined,
             playersTo: chips.small ? 15 : undefined,
             durations: chips.oneDay ? ['short', 'day'] : undefined,
             noLabels: chips.noAction ? ['10', '21', '32', '9', '166', '1151'] : undefined,
@@ -303,7 +349,7 @@ const FamilyKidsPanel = () => {
         return () => {
             cancelled = true
         }
-    }, [chips, client])
+    }, [chips, childAge, client])
 
     // TOP žebříček: rodinné série řazené podle série-celkového (bayes) hodnocení.
     React.useEffect(() => {
@@ -381,7 +427,9 @@ const FamilyKidsPanel = () => {
                     {(
                         [
                             ['family', 'Zmínka děti/rodina/věk v popisu'],
-                            ['kidsReviews', 'S hodnocením dětského programu'],
+                            ['together', 'Společná hra rodičů s dětmi'],
+                            ['kidsRatings', 'S hodnocením dětského programu'],
+                            ['kidsReviews', 'S dětskou recenzí (textem)'],
                             ['small', 'Malá skupina (do 15 hráčů)'],
                             ['oneDay', 'Jeden den'],
                             ['noAction', 'Bez akčních/hororových prvků'],
@@ -396,6 +444,18 @@ const FamilyKidsPanel = () => {
                             {label}
                         </button>
                     ))}
+                    <select
+                        className={classes.ageSelect}
+                        value={childAge ?? ''}
+                        onChange={(e) => setChildAge(e.target.value ? Number(e.target.value) : undefined)}
+                        aria-label="Věk dítěte"
+                    >
+                        {AGE_CHOICES.map((age) => (
+                            <option key={age ?? 'any'} value={age ?? ''}>
+                                {age == null ? 'Pro dítě jakéhokoli věku' : `Pro dítě od ${age} let`}
+                            </option>
+                        ))}
+                    </select>
                 </div>
             </div>
 
@@ -419,8 +479,10 @@ const FamilyKidsPanel = () => {
             <div className={classes.panel}>
                 <h2 className={classes.panelTitle}>Larpy vhodné pro děti</h2>
                 <p className={classes.panelNote}>
-                    Řazeno podle doporučení komunity. Kliknutím na sérii uvidíš všechny její běhy najednou —
-                    recenze a hodnocení jsou u série celkově, ne po jednotlivých ročnících.
+                    Řazeno podle doporučení komunity. Věk dítěte vybereš nahoře — hry bez uvedeného
+                    minimálního věku se při vybraném věku schoovají (věk se nastavuje v editaci hry).
+                    Kliknutím na sérii uvidíš všechny její běhy najednou — recenze a hodnocení jsou
+                    u série celkově, ne po jednotlivých ročnících.
                 </p>
                 {loading && <div className={classes.loading}>Načítám…</div>}
                 <div className={classes.grid}>
@@ -448,10 +510,20 @@ const FamilyKidsPanel = () => {
                                     <GameLink game={{ id: g.id, name: g.name }} />
                                 </h3>
                                 <div className={classes.meta}>
+                                    {g.ageFrom != null && <span className={classes.ageBadge}>{g.ageFrom}+</span>}
                                     {g.year ? `${g.year} · ` : ''}
                                     {g.players ? `${g.players} hráčů · ` : ''}
                                     {durationOf(g)}
                                 </div>
+                                {(g.amountOfKidsRatings ?? 0) > 0 && (
+                                    <div className={classes.kidsRatingMeta}>
+                                        dětský program: <GameRatingBox
+                                            amountOfRatings={g.amountOfKidsRatings}
+                                            rating={g.kidsAverageRating}
+                                            size="small"
+                                        />
+                                    </div>
+                                )}
                                 {g.series?.id && (
                                     <span
                                         className={classes.seriesLink}
@@ -479,7 +551,10 @@ const FamilyKidsPanel = () => {
                             <div key={g.id} className={classes.seriesRow}>
                                 <span className={classes.seriesYear}>{g.year ?? '—'}</span>
                                 <GameLink game={{ id: g.id, name: g.name }} />
-                                <span>{g.players ? `${g.players} hráčů` : ''}</span>
+                                <span>
+                                    {g.ageFrom != null && <span className={classes.ageBadge}>{g.ageFrom}+</span>}
+                                    {g.players ? `${g.players} hráčů` : ''}
+                                </span>
                                 <GameRatingBox
                                     amountOfRatings={g.amountOfRatings}
                                     averageRating={g.averageRating}
@@ -519,6 +594,8 @@ const FamilyKidsPanel = () => {
                 <p className={classes.panelNote}>
                     Série, jejichž hry jsou vhodné pro děti, seřazené podle celkového hodnocení napříč všemi
                     ročníky (vážený průměr — jeden 10/10 ročník nepřeváží osvědčenou klasiku s mnoha hlasy).
+                    Jen série, které se naposledy konaly za poslední 2 roky (podle roku hry nebo akce
+                    v kalendáři) — starší akce nejspíš nemají pokračování.
                 </p>
                 <div className={classes.topList}>
                     {(topSeries ?? []).map((s, i) => (
@@ -563,7 +640,11 @@ const FamilyKidsPanel = () => {
                                     <span className={classes.kidsBadge}>dětský program</span>
                                 </div>
                                 <div className={classes.body}>
-                                    <h3 className={classes.name}>{e.name}</h3>
+                                    <h3 className={classes.name}>
+                                        <EventLink event={{ id: e.id, name: e.name ?? undefined }}>
+                                            {e.name}
+                                        </EventLink>
+                                    </h3>
                                     <div className={classes.meta}>
                                         {fmtDate(e.from)} · {e.loc ?? ''} · {e.amountOfPlayers ?? '?'} míst
                                     </div>
@@ -571,6 +652,21 @@ const FamilyKidsPanel = () => {
                                         {(e.games ?? []).map((g) => g.name).join(', ') || '—'}
                                     </div>
                                     <div>{registrationPill(e)}</div>
+                                    <div className={classes.eventLinks}>
+                                        <EventLink event={{ id: e.id, name: e.name ?? undefined }} className={classes.eventLink}>
+                                            detail akce »
+                                        </EventLink>
+                                        {e.web && (
+                                            <a className={classes.eventLink} href={e.web} target="_blank" rel="noopener noreferrer">
+                                                web akce
+                                            </a>
+                                        )}
+                                        {e.registrationUrl && (
+                                            <a className={classes.eventLink} href={e.registrationUrl} target="_blank" rel="noopener noreferrer">
+                                                přihlásit se
+                                            </a>
+                                        )}
+                                    </div>
                                 </div>
                             </article>
                         )

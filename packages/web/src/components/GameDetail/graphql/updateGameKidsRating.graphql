@@ -1,0 +1,9 @@
+#import "./fragments.graphql"
+
+mutation UpdateGameKidsRating($gameId: ID!, $kidsRating: Int) {
+    game {
+        rateGameKids(gameId: $gameId, kidsRating: $kidsRating) {
+            ...gameRatingsUpdate
+        }
+    }
+}

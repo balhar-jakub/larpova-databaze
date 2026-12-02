@@ -65,6 +65,42 @@ export function urlLinkify(text: string): string {
   );
 }
 
+/**
+ * Recalculate and store the rating aggregates on the game row: the plain
+ * average/total/count over `rating`, plus the kids-program aggregates over
+ * `kids_rating` (the children's accompanying program is rated separately, on
+ * the same csld_rating row). Shared by rateGame, rateGameKids,
+ * deleteGameRating and setGamePlayedState.
+ */
+async function recomputeRatingAggregates(db: Context['db'], gameId: number): Promise<void> {
+  const [stats, kidsStats] = await Promise.all([
+    db.csld_rating.aggregate({
+      where: { game_id: gameId, rating: { not: null } },
+      _avg: { rating: true },
+      _count: { rating: true },
+    }),
+    db.csld_rating.aggregate({
+      where: { game_id: gameId, kids_rating: { not: null } },
+      _avg: { kids_rating: true },
+      _count: { kids_rating: true },
+    }),
+  ]);
+  const avg = stats._avg.rating ?? 0;
+  const n = stats._count.rating ?? 0;
+  // Bayesian average: shrink toward 50 (5.0 scale) with C=20
+  const totalRating = n > 0 ? (avg * 10 * n + 50 * 20) / (n + 20) : 0;
+  await db.csld_game.update({
+    where: { id: gameId },
+    data: {
+      average_rating: avg * 10,
+      total_rating: totalRating,
+      amount_of_ratings: n,
+      kids_average_rating: (kidsStats._avg.kids_rating ?? 0) * 10,
+      amount_of_kids_ratings: kidsStats._count.kids_rating ?? 0,
+    },
+  });
+}
+
 // ── rateGame ─────────────────────────────────────────────
 
 export async function rateGameResolver(
@@ -115,24 +151,75 @@ export async function rateGameResolver(
     });
   }
   // Recalculate rating aggregates on the game row
-  const stats = await ctx.db.csld_rating.aggregate({
-    where: { game_id: gameId, rating: { not: null } },
-    _avg: { rating: true },
-    _count: { rating: true },
-  });
-  const avg = (stats._avg.rating ?? 0);
-  const n = stats._count.rating ?? 0;
-  // Bayesian average: shrink toward 50 (5.0 scale) with C=20
-  const totalRating = n > 0 ? (avg * 10 * n + 50 * 20) / (n + 20) : 0;
-  await ctx.db.csld_game.update({
+  await recomputeRatingAggregates(ctx.db, gameId);
+
+
+  const game = await ctx.db.csld_game.findUnique({
     where: { id: gameId },
-    data: {
-      average_rating: avg * 10,
-      total_rating: totalRating,
-      amount_of_ratings: n,
+    include: {
+      csld_game_has_label: { include: { csld_label: true } },
+      csld_rating: { include: { csld_csld_user: true } },
     },
   });
+  return game ? normalizeGame(game) : null;
+}
 
+// ── rateGameKids ─────────────────────────────────────────
+
+/**
+ * Rate (or clear) the children's accompanying program of a game. It lives on
+ * the same csld_rating row as the user's usual rating — one row per user and
+ * game, `kids_rating` nullable — but its vote is counted separately, so a
+ * parent can review the kids program of a big larp (PP, Helmáč…) without
+ * rating the whole event. A clear (`kidsRating == null`) keeps the main rating
+ * on the row.
+ */
+export async function rateGameKidsResolver(
+  _parent: unknown,
+  args: { gameId: string; kidsRating?: number | null },
+  ctx: Context,
+) {
+  requireAuth(ctx);
+  const gameId = parseInt(args.gameId, 10);
+  if (isNaN(gameId)) throw new GraphQLError(INVALID_GAME_ID);
+
+  // The same ratings-disabled guard as rateGame: the UI hides the widget, the
+  // API must not rely on that. Clearing stays allowed — it is not new activity.
+  if (args.kidsRating != null) {
+    const gameRow = await ctx.db.csld_game.findUnique({
+      where: { id: gameId },
+      select: { ratingsdisabled: true },
+    });
+    if (gameRow?.ratingsdisabled) {
+      throw new GraphQLError('Ratings are disabled for this game', {
+        extensions: { code: 'RATINGS_DISABLED' },
+      });
+    }
+  }
+
+  if (args.kidsRating == null) {
+    // Clear only the kids vote — the main rating on the row survives.
+    await ctx.db.csld_rating.updateMany({
+      where: { game_id: gameId, user_id: ctx.user!.id },
+      data: { kids_rating: null },
+    });
+  } else {
+    await ctx.db.csld_rating.upsert({
+      where: {
+        game_id_user_id: { game_id: gameId, user_id: ctx.user!.id },
+      },
+      create: {
+        game_id: gameId,
+        user_id: ctx.user!.id,
+        kids_rating: args.kidsRating,
+      },
+      update: {
+        kids_rating: args.kidsRating,
+      },
+    });
+  }
+  // Recalculate rating aggregates on the game row
+  await recomputeRatingAggregates(ctx.db, gameId);
 
   const game = await ctx.db.csld_game.findUnique({
     where: { id: gameId },
@@ -163,23 +250,7 @@ export async function deleteGameRatingResolver(
     },
   });
   // Recalculate rating aggregates on the game row
-  const stats = await ctx.db.csld_rating.aggregate({
-    where: { game_id: gameId, rating: { not: null } },
-    _avg: { rating: true },
-    _count: { rating: true },
-  });
-  const avg = (stats._avg.rating ?? 0);
-  const n = stats._count.rating ?? 0;
-  // Bayesian average: shrink toward 50 (5.0 scale) with C=20
-  const totalRating = n > 0 ? (avg * 10 * n + 50 * 20) / (n + 20) : 0;
-  await ctx.db.csld_game.update({
-    where: { id: gameId },
-    data: {
-      average_rating: avg * 10,
-      total_rating: totalRating,
-      amount_of_ratings: n,
-    },
-  });
+  await recomputeRatingAggregates(ctx.db, gameId);
 
 
   const game = await ctx.db.csld_game.findUnique({
@@ -225,23 +296,7 @@ export async function setGamePlayedStateResolver(
     });
   }
   // Recalculate rating aggregates on the game row
-  const stats = await ctx.db.csld_rating.aggregate({
-    where: { game_id: gameId, rating: { not: null } },
-    _avg: { rating: true },
-    _count: { rating: true },
-  });
-  const avg = (stats._avg.rating ?? 0);
-  const n = stats._count.rating ?? 0;
-  // Bayesian average: shrink toward 50 (5.0 scale) with C=20
-  const totalRating = n > 0 ? (avg * 10 * n + 50 * 20) / (n + 20) : 0;
-  await ctx.db.csld_game.update({
-    where: { id: gameId },
-    data: {
-      average_rating: avg * 10,
-      total_rating: totalRating,
-      amount_of_ratings: n,
-    },
-  });
+  await recomputeRatingAggregates(ctx.db, gameId);
 
 
   const game = await ctx.db.csld_game.findUnique({
@@ -785,6 +840,7 @@ function gameFieldData(input: any) {
     web: input.web ?? null,
     gallery_url: input.galleryURL ?? null,
     photo_author: input.photoAuthor ?? null,
+    age_from: input.ageFrom ?? null,
     ratingsdisabled: input.ratingsDisabled ?? false,
     commentsdisabled: input.commentsDisabled ?? false,
   };

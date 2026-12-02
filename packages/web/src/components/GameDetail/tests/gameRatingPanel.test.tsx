@@ -48,7 +48,11 @@ jest.unstable_mockModule('../RatingStateButtons', () => ({
     default: ({ state }: { state?: number }) => <div data-testid="rating-state" data-state={String(state ?? '')} />,
 }))
 jest.unstable_mockModule('../RatingChoices', () => ({
-    default: () => <div data-testid="rating-choices" />,
+    // Two instances render when signed in: the whole-game rating and the
+    // kids-program rating; route the test id on the `kids` prop.
+    default: ({ kids }: { kids?: boolean }) => (
+        <div data-testid={kids ? 'kids-rating-choices' : 'rating-choices'} />
+    ),
 }))
 jest.unstable_mockModule('../AuthorWarningPanel', () => ({
     default: ({ onDismiss }: { onDismiss: () => void }) => (
@@ -73,6 +77,8 @@ const gameProps: React.ComponentProps<typeof GameRatingPanel>['game'] = {
     authors: [{ id: 'a1' }],
     averageRating: 98,
     amountOfRatings: 4,
+    kidsAverageRating: 0,
+    amountOfKidsRatings: 0,
 }
 
 beforeEach(() => {
@@ -99,6 +105,8 @@ describe('GameRatingPanel', () => {
         expect(screen.getByTestId('rating-box')).toBeTruthy()
         expect(screen.getByTestId('rating-state').dataset.state).toBe('2')
         expect(screen.getByTestId('rating-choices')).toBeTruthy()
+        // The kids-program rating row renders beside the main one.
+        expect(screen.getByTestId('kids-rating-choices')).toBeTruthy()
     })
 
     it('warns an author against self-rating until dismissed', () => {
@@ -116,6 +124,20 @@ describe('GameRatingPanel', () => {
         render(<GameRatingPanel game={{ ...gameProps, ratingsDisabled: true }} />)
         expect(screen.queryByTestId('rating-choices')).toBeNull()
         expect(screen.getByText(translate(cs, 'GameDetail.ratingsDisabled'))).toBeTruthy()
+    })
+
+    it('shows the separate kids-program aggregate once somebody rated the kids program', () => {
+        loggedInUser = { id: 'u1' }
+        render(
+            <GameRatingPanel game={{ ...gameProps, kidsAverageRating: 84, amountOfKidsRatings: 3 }} />,
+        )
+        // The heading is the localized kids-program label; the mocked
+        // GameRatingBox carries the kids average/count on its data attributes.
+        expect(screen.getByText(translate(cs, 'GameDetail.kidsProgram'))).toBeTruthy()
+        const boxes = screen.getAllByTestId('rating-box')
+        expect(boxes).toHaveLength(2)
+        expect(boxes[1].dataset.amount).toBe('3')
+        expect(boxes[1].dataset.rating).toBe('84')
     })
 
     it('hides the anonymous prompt for signed-in users', () => {

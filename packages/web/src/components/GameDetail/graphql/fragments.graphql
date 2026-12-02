@@ -4,10 +4,13 @@ fragment gameRatingsUpdate on Game {
     totalRating
     amountOfRatings
     amountOfPlayed
+    kidsAverageRating
+    amountOfKidsRatings
     currentUsersRating {
         id
         rating
         state
+        kidsRating
     }
     ratingStats {
         count
