@@ -100,8 +100,11 @@ export function normalizeGame(row: any) {
     galleryURL: row.gallery_url,
     photoAuthor: row.photo_author,
     ageFrom: row.age_from,
-    kidsAverageRating: row.kids_average_rating,
-    amountOfKidsRatings: row.amount_of_kids_ratings,
+    // The schema types these non-null (0 = nobody rated the kids program);
+    // a game row predating the kids columns or with no kids vote carries
+    // NULL — coalesce, otherwise the whole catalog path 500s on Float!.
+    kidsAverageRating: row.kids_average_rating ?? 0,
+    amountOfKidsRatings: row.amount_of_kids_ratings ?? 0,
     ratingsDisabled: row.ratingsdisabled,
     commentsDisabled: row.commentsdisabled,
     menRole: row.men_role,
