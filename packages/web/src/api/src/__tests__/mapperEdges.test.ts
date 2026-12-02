@@ -55,6 +55,13 @@ describe('normalizeGame edge branches', () => {
     expect(game.coverImage).toBeNull();
     expect(game.image).toBeNull();
   });
+
+  it('coalesces the nullable kids columns to the non-null schema contract (regression: Float! 500 on rows predating the kids columns)', () => {
+    const game = normalizeGame({ id: 1, name: 'G', age_from: null, kids_average_rating: null, amount_of_kids_ratings: null });
+    expect(game.ageFrom).toBeNull();
+    expect(game.kidsAverageRating).toBe(0);
+    expect(game.amountOfKidsRatings).toBe(0);
+  });
 });
 
 describe('normalizeUserRef', () => {
