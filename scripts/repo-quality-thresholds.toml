@@ -49,6 +49,7 @@ cognitive_fail    = 15    # S3776 default
 "src/api/src/resolvers/search.ts::matchCandidate" = "Search filter cascade, natural minimum after the CC 23->17 extraction batch (#132); further splits hurt readability."
 "src/api/src/resolvers/gameCatalog.ts::buildCatalogWhere" = "Catalog where-builder, extracted 24->15 in #132; remaining branches are one guard per catalog filter — a natural minimum."
 "src/api/src/resolvers/gameMutation.ts::gameFieldData" = "Column-map builder shared by create/update (#132/#135 dedup); flat literal, ~approx artifact."
+"src/api/src/resolvers/gameCatalog.ts::instalmentsWhere" = "Three-line ternary (editor sees deleted instalments, others don't): the ~approx counter attributes the module-level constants that follow it (BAYES priors, order maps) to the first function of the file — closure artifact, same family as normalizeGame/gameFieldData."
 
 # ── Client state: query/filter mappers, one boolean arm per filter ──
 "src/components/Catalog/catalogState.ts::catalogStateToQuery" = "Query-string serializer: one ?? per serialized field, ~approx artifact (sonarjs passes)."
