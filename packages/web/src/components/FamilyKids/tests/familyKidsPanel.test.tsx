@@ -51,13 +51,27 @@ jest.unstable_mockModule('next/router', () => ({
     useRouter: () => ({ push: () => undefined, replace: () => undefined, pathname: '/rodiny', query: {} }),
 }))
 jest.unstable_mockModule('next/link', () => ({
-    default: ({ href, children, ...rest }: { href: string; children: React.ReactNode; [k: string]: unknown }) => (
-        <a href={href} {...rest}>{children}</a>
-    ),
+    // legacyBehavior (used by GameLink) passes the anchor as the child and
+    // keeps the href on it — the real link is the child <a>, not a wrapper.
+    default: ({ href, children, legacyBehavior, ...rest }: {
+        href: string
+        children: React.ReactNode
+        legacyBehavior?: boolean
+        [k: string]: unknown
+    }) =>
+        legacyBehavior && React.isValidElement(children) ? (
+            React.cloneElement(children as React.ReactElement<{ href?: string }>, { href, ...rest })
+        ) : (
+            <a href={href} {...rest}>{children}</a>
+        ),
 }))
 jest.unstable_mockModule('next/head', () => ({ default: () => null }))
+// Mirrors the real component: a call site without children falls back to the
+// game name, so an empty, unclickable title anchor cannot pass the suite.
 jest.unstable_mockModule('../../common/GameLink/GameLink', () => ({
-    GameLink: ({ game }: { game: { id: string; name: string } }) => <a href={`/hry/${game.id}`}>{game.name}</a>,
+    GameLink: ({ game, children }: { game: { id: string; name: string }; children?: React.ReactNode }) => (
+        <a href={`/hry/${game.id}`}>{children ?? game.name}</a>
+    ),
 }))
 jest.unstable_mockModule('../../common/UserLink/UserLink', () => ({
     default: ({ userId, children }: { userId: string; children?: React.ReactNode }) => <a href={`/uzivatel/${userId}`}>{children}</a>,
@@ -89,7 +103,7 @@ const gamesData: QueryAnswer = {
                         authors: [],
                         groups: [],
                         events: [],
-                        coverImage: null,
+                        coverImage: { id: 'img9' },
                         web: null,
                         amountOfComments: 2,
                         series: { id: 's1', name: 'Florie' },
@@ -279,6 +293,21 @@ describe('FamilyKidsPanel', () => {
             (c) => (c[0] as { variables?: Record<string, unknown> }).variables?.kidsProgram === true,
         )
         expect(eventsCall).toBeTruthy()
+    })
+
+    it('renders game titles as real links and puts the cover thumbnails inside those links', async () => {
+        const { container } = render(<FamilyKidsPanel />)
+        const title = await screen.findByText('Rodinný larp')
+        // The card title must be a visible, clickable anchor to the game detail.
+        expect(title.closest('a')?.getAttribute('href')).toBe('/hry/g1')
+        // The thumbnail of the game opens the same game detail.
+        const gameCover = container.querySelector('img[src="/game-image/?id=g1&imageId=img9"]')
+        expect(gameCover?.closest('a')?.getAttribute('href')).toBe('/hry/g1')
+        // The event cover (a game's cover shown on the event card) opens the event.
+        const eventCover = container.querySelector('img[src="/game-image/?id=g7&imageId=img1"]')
+        const eventHref = eventCover?.closest('a')?.getAttribute('href') ?? ''
+        expect(eventHref).toContain('/event/')
+        expect(eventHref).toContain('e1')
     })
 
     it('toggles the filter chips into the catalog variables', async () => {
