@@ -17,7 +17,9 @@ export const GameLink: React.FC<Props> = ({ game, className, children }) => {
 
     return (
         <Link href={route.as} legacyBehavior>
-            <a className={className}>{children}</a>
+            {/* Default to the game name: a call site that passes no children would
+                otherwise render an empty, invisible and unclickable <a>. */}
+            <a className={className}>{children ?? game.name}</a>
         </Link>
     )
 }

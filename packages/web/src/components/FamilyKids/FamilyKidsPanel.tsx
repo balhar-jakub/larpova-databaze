@@ -142,6 +142,13 @@ const useStyles = createUseStyles({
         backgroundColor: darkTheme.backgroundNearWhite,
     },
     coverImage: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' },
+    /** The cover fills the whole cover box, so the thumbnail itself opens the detail. */
+    coverLink: {
+        position: 'absolute',
+        inset: 0,
+        display: 'block',
+        cursor: 'pointer',
+    },
     rating: { position: 'absolute', top: 8, right: 8 },
     kidsBadge: {
         position: 'absolute',
@@ -153,6 +160,8 @@ const useStyles = createUseStyles({
         padding: '2px 8px',
         fontSize: '0.68rem',
         fontWeight: 600,
+        // The badge floats over the cover link; let the click reach the link.
+        pointerEvents: 'none',
     },
     body: { padding: '10px 12px 12px', flex: 1 },
     name: { margin: '0 0 4px', fontSize: '0.95rem', '& a': { color: darkTheme.textGreenDark } },
@@ -490,12 +499,17 @@ const FamilyKidsPanel = () => {
                         <article key={g.id} className={classes.card}>
                             <div className={classes.cover}>
                                 {g.coverImage?.id && (
-                                    <img
-                                        className={classes.coverImage}
-                                        src={`/game-image/?id=${g.id}&imageId=${g.coverImage.id}`}
-                                        alt=""
-                                        loading="lazy"
-                                    />
+                                    <GameLink
+                                        game={{ id: g.id, name: g.name }}
+                                        className={classes.coverLink}
+                                    >
+                                        <img
+                                            className={classes.coverImage}
+                                            src={`/game-image/?id=${g.id}&imageId=${g.coverImage.id}`}
+                                            alt={g.name ?? ''}
+                                            loading="lazy"
+                                        />
+                                    </GameLink>
                                 )}
                                 <GameRatingBox
                                     className={classes.rating}
@@ -636,7 +650,19 @@ const FamilyKidsPanel = () => {
                         return (
                             <article key={e.id} className={classes.card}>
                                 <div className={classes.cover}>
-                                    {cover && <img className={classes.coverImage} src={cover} alt="" loading="lazy" />}
+                                    {cover && (
+                                        <EventLink
+                                            event={{ id: e.id, name: e.name ?? undefined }}
+                                            className={classes.coverLink}
+                                        >
+                                            <img
+                                                className={classes.coverImage}
+                                                src={cover}
+                                                alt={e.name ?? ''}
+                                                loading="lazy"
+                                            />
+                                        </EventLink>
+                                    )}
                                     <span className={classes.kidsBadge}>dětský program</span>
                                 </div>
                                 <div className={classes.body}>
