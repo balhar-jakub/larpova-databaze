@@ -624,7 +624,15 @@ export async function topFamilySeriesResolver(
 ) {
   const offset = Math.max(0, args.offset ?? 0);
   const limit = Math.min(Math.max(1, args.limit ?? 10), 50);
-  const filter: CatalogFilter = { familyKeywords: true, minRatings: 3, ...(args.filter ?? {}) };
+  const filter: CatalogFilter = { ...(args.filter ?? {}) };
+  // `familyKeywords` + `minRatings` are the default family selection, applied
+  // only when the caller passes no filter of their own — the age-verdict
+  // selection (kidsVerdict) is a family selection in its own right and must
+  // not be ANDed with the keyword fulltext.
+  if (args.filter == null) {
+    filter.familyKeywords = true;
+    filter.minRatings = 3;
+  }
   const where = buildCatalogWhere(filter, {}, null);
   const cutoffYear = new Date().getUTCFullYear() - LADDER_RECENCY_YEARS;
 

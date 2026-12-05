@@ -551,6 +551,38 @@ describe('game catalog — against the database', () => {
       expect(unratedIdx).toBeGreaterThan(ratedIdx);
     });
 
+    test('kidsVerdict selects a series by the age verdict even without a keyword match', async () => {
+      // An age-verdict series: a stated minimum age, no family keyword in the
+      // description — the keyword view must not carry it, kidsVerdict must.
+      const token = `VekovyVerdikt${fixtureStamp()}`;
+      const series = await prisma.csld_series.create({ data: { name: `${token} série`, added_by: userId } });
+      let gameId: number | null = null;
+      try {
+        const game = await prisma.csld_game.create({
+          data: {
+            name: `${token} bez zmínky`,
+            deleted: false,
+            year: 2026,
+            description: 'Popis bez jakékoli zmínky o rodině.',
+            series_id: series.id,
+            age_from: 10,
+          },
+        });
+        gameId = game.id;
+        const res = await executeQuery(
+          gameCatalogServer!,
+          `query T($filter: GameCatalogFilter) { games { topFamilySeries(offset: 0, limit: 50, filter: $filter) { series { id } } } }`,
+          { filter: { kidsVerdict: true } },
+        );
+        expect(res.errors).toBeUndefined();
+        const ids = (res.data as any).games.topFamilySeries.series.map((x: any) => String(x.id));
+        expect(ids).toContain(String(series.id));
+      } finally {
+        if (gameId != null) await prisma.csld_game.delete({ where: { id: gameId } }).catch(() => undefined);
+        await prisma.csld_series.delete({ where: { id: series.id } }).catch(() => undefined);
+      }
+    });
+
     test('an over-large offset past the whole ladder answers an empty page', async () => {
       const res = await executeQuery(
         gameCatalogServer!,
