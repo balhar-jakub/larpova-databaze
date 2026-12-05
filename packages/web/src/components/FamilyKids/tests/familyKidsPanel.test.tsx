@@ -364,6 +364,16 @@ describe('FamilyKidsPanel', () => {
         const first = filterOf(familyCalls[0])
         expect(first.childAge).toBe(12)
         expect(first.familyKeywords).toBeUndefined()
+        // The TOP ladder runs the verdict filter by default too — series with a
+        // game verified for kids (stated age or kids-program event).
+        const topCall = clientMock.query.mock.calls.find((c) => {
+            const v = (c[0] as { variables?: Record<string, unknown> }).variables ?? {}
+            return 'filter' in v && !('order' in v) && !('kidsProgram' in v) && !('seriesId' in v)
+        })
+        expect(topCall).toBeTruthy()
+        expect((topCall![0] as unknown as { variables: { filter: Record<string, unknown> } }).variables.filter).toEqual({
+            kidsVerdict: true,
+        })
     })
 
     it('applies the keyword chip only in the any-age view', async () => {
@@ -378,6 +388,15 @@ describe('FamilyKidsPanel', () => {
             const last = (calls[calls.length - 1][0] as unknown as { variables: { filter: Record<string, unknown> } }).variables.filter
             expect(last.familyKeywords).toBe(true)
         })
+        // the ladder follows the same logic — keyword view in the any-age state
+        const topCalls = clientMock.query.mock.calls.filter((c) => {
+            const v = (c[0] as { variables?: Record<string, unknown> }).variables ?? {}
+            return 'filter' in v && !('order' in v) && !('kidsProgram' in v) && !('seriesId' in v)
+        })
+        const topLast = (topCalls[topCalls.length - 1][0] as unknown as { variables: { filter: Record<string, unknown> } }).variables.filter
+        expect(topLast.familyKeywords).toBe(true)
+        expect(topLast.kidsVerdict).toBeUndefined()
+        expect(topLast.minRatings).toBe(3)
     })
 
     it('a failed games query still settles the loading state', async () => {

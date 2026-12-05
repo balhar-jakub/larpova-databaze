@@ -749,6 +749,26 @@ describe('game catalog — remaining order and filter branches', () => {
     expect(unsetWhere.AND.find((c: any) => c.AND)).toBeUndefined();
   });
 
+  test('kidsVerdict matches a stated age within the child age OR a kids-program event', () => {
+    const where = buildCatalogWhere({ kidsVerdict: true }) as any;
+    const or = where.AND.find((c: any) => c.OR) as any;
+    // the age arm defaults to 12 — the /rodiny primary view
+    expect(or.OR).toContainEqual({
+      AND: [{ age_from: { not: null } }, { age_from: { lte: 12 } }],
+    });
+    // the program arm: a non-deleted event with kids_program
+    expect(or.OR).toContainEqual({
+      csld_game_has_event: { some: { event: { kids_program: true, deleted: false } } },
+    });
+    // a selected child age narrows the age arm
+    const withAge = buildCatalogWhere({ kidsVerdict: true, childAge: 7 }) as any;
+    const orAge = (withAge.AND.find((c: any) => c.OR) as any).OR.find((arm: any) => arm.AND) as any;
+    expect(orAge.AND[1]).toEqual({ age_from: { lte: 7 } });
+    // unset → no kidsVerdict condition at all
+    const unset = buildCatalogWhere({ kidsVerdict: undefined }) as any;
+    expect(unset.AND.find((c: any) => c.OR?.[0]?.AND?.[0]?.age_from)).toBeUndefined();
+  });
+
   test('latestActivityYearOf takes the max of instalment years and event dates', () => {
     expect(latestActivityYearOf({ csld_game: [] })).toBeNull();
     expect(latestActivityYearOf({ csld_game: [{ year: null, csld_game_has_event: [] }] })).toBeNull();

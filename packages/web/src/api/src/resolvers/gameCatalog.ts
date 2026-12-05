@@ -75,6 +75,11 @@ export interface CatalogFilter {
    * this (the family view's "suitable for age X" — the price-slider analogue).
    * Games without a stated age are excluded while the filter is set. */
   childAge?: number | null;
+  /** Age-verdict games: a stated minimum age at most the selected child age
+   * (12 when no age is chosen — the /rodiny default), or a game whose
+   * non-deleted event carries kids_program. The age-driven selection of the
+   * /rodiny TOP ladder. */
+  kidsVerdict?: boolean | null;
   /** Games belonging to a series (recurring games) — the family view groups by series. */
   inSeries?: boolean | null;
 }
@@ -264,6 +269,19 @@ function familyGuards(filter: CatalogFilter): Prisma.csld_gameWhereInput[] {
       filter.childAge != null,
       {
         AND: [{ age_from: { not: null } }, { age_from: { lte: filter.childAge ?? 0 } }],
+      },
+    ],
+    // The age-verdict guard: either the stated minimum age fits the selected
+    // child age (12 when unset — the /rodiny default), or the game runs an
+    // event with a kids program (the "adult game with a kids section" verdict,
+    // which states no age). Events carry no age data of their own.
+    [
+      filter.kidsVerdict,
+      {
+        OR: [
+          { AND: [{ age_from: { not: null } }, { age_from: { lte: filter.childAge ?? 12 } }] },
+          { csld_game_has_event: { some: { event: { kids_program: true, deleted: false } } } },
+        ],
       },
     ],
     [filter.inSeries, { series_id: { not: null } }],

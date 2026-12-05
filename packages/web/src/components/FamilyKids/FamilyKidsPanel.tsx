@@ -368,13 +368,23 @@ const FamilyKidsPanel = () => {
         }
     }, [chips, childAge, client])
 
-    // TOP žebříček: rodinné série řazené podle série-celkového (bayes) hodnocení.
+    // TOP ladder: follows the same verdict logic as the primary list — with an
+    // age chosen it ranks series containing a game verified for kids (stated
+    // minimum age ≤ the child age, or a kids-program event); the any-age view
+    // keeps the community keyword selection with its min-ratings guard.
     React.useEffect(() => {
         let cancelled = false
         client
             .query<TopFamilySeriesQuery, TopFamilySeriesQueryVariables>({
                 query: topFamilySeriesGql,
-                variables: { filter: { familyKeywords: true }, offset: 0, limit: 10 },
+                variables: {
+                    filter:
+                        childAge == null
+                            ? { familyKeywords: chips.family || undefined, minRatings: 3 }
+                            : { kidsVerdict: true },
+                    offset: 0,
+                    limit: 10,
+                },
                 fetchPolicy: FETCH_POLICY,
             })
             .then((r) => {
@@ -384,7 +394,7 @@ const FamilyKidsPanel = () => {
         return () => {
             cancelled = true
         }
-    }, [client])
+    }, [chips, childAge, client])
 
     const loadSeries = (seriesId: string, name: string | null) => {
         setSeriesReviews(null)
@@ -616,10 +626,13 @@ const FamilyKidsPanel = () => {
             <div className={classes.panel}>
                 <h2 className={classes.panelTitle}>Žebříček TOP larpů pro děti</h2>
                 <p className={classes.panelNote}>
-                    Série, jejichž hry jsou vhodné pro děti, seřazené podle celkového hodnocení napříč všemi
-                    ročníky (vážený průměr — jeden 10/10 ročník nepřeváží osvědčenou klasiku s mnoha hlasy).
-                    Jen série, které se naposledy konaly za poslední 2 roky (podle roku hry nebo akce
-                    v kalendáři) — starší akce nejspíš nemají pokračování.
+                    Série, které obsahují hru ověřenou pro děti — uvedený minimální věk do 12 let,
+                    nebo hru, jejíž akce má dětský program — seřazené podle celkového hodnocení
+                    napříč všemi ročníky (vážený průměr — jeden 10/10 ročník nepřeváží osvědčenou
+                    klasiku s mnoha hlasy). U zobrazení „Pro dítě jakéhokoli věku“ vychází výběr
+                    ze zmínky děti/rodina/věk v popisech. Jen série, které se naposledy konaly za
+                    poslední 2 roky (podle roku hry nebo akce v kalendáři) — starší akce nejspíš
+                    nemají pokračování.
                 </p>
                 <div className={classes.topList}>
                     {(topSeries ?? []).map((s, i) => (
