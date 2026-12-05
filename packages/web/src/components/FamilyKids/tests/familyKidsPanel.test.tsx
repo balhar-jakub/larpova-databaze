@@ -353,6 +353,33 @@ describe('FamilyKidsPanel', () => {
         })
     })
 
+    it('defaults to the under-12 age verdict list: childAge 12 with no keyword filter', async () => {
+        render(<FamilyKidsPanel />)
+        await screen.findByText('Rodinný larp')
+        const filterOf = (call: unknown[]) =>
+            ((call[0] as { variables?: { filter?: Record<string, unknown> } }).variables ?? {}).filter ?? {}
+        const familyCalls = clientMock.query.mock.calls.filter(
+            (c) => 'order' in ((c[0] as { variables?: Record<string, unknown> }).variables ?? {}),
+        )
+        const first = filterOf(familyCalls[0])
+        expect(first.childAge).toBe(12)
+        expect(first.familyKeywords).toBeUndefined()
+    })
+
+    it('applies the keyword chip only in the any-age view', async () => {
+        render(<FamilyKidsPanel />)
+        await screen.findByText('Rodinný larp')
+        clientMock.query.mockClear()
+        fireEvent.change(screen.getByLabelText('Věk dítěte'), { target: { value: '' } })
+        await waitFor(() => {
+            const calls = clientMock.query.mock.calls.filter(
+                (c) => 'order' in ((c[0] as { variables?: Record<string, unknown> }).variables ?? {}),
+            )
+            const last = (calls[calls.length - 1][0] as unknown as { variables: { filter: Record<string, unknown> } }).variables.filter
+            expect(last.familyKeywords).toBe(true)
+        })
+    })
+
     it('a failed games query still settles the loading state', async () => {
         queries['FamilyGames'] = () => Promise.reject(new Error('boom'))
         render(<FamilyKidsPanel />)

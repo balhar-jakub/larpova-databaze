@@ -309,7 +309,11 @@ const FamilyKidsPanel = () => {
     // The lowest age the viewer is looking a game for — the price-slider
     // analogue: games whose stated minimum age is higher are filtered out,
     // and games with no stated age disappear while an age is chosen.
-    const [childAge, setChildAge] = useState<number | undefined>(undefined)
+    // Defaults to 12 so the primary list is exactly the games whose stated
+    // minimum age puts them in the "pro děti do 12 let" bucket (the verdict
+    // data filled by the age analysis) — the description-keyword chip only
+    // shapes the "jakéhokoli věku" view, where age is not the filter.
+    const [childAge, setChildAge] = useState<number | undefined>(12)
     const [games, setGames] = useState<FamilyGamesQueryData | null>(null)
     const [events, setEvents] = useState<FamilyEventsQuery['eventCalendar'] | null>(null)
     const [series, setSeries] = useState<SeriesDetail | null>(null)
@@ -323,7 +327,11 @@ const FamilyKidsPanel = () => {
         let cancelled = false
         setLoading(true)
         const filter: FamilyGamesQueryVariables['filter'] = {
-            familyKeywords: chips.family || undefined,
+            // With an age chosen the list is age-driven — the stated minimum
+            // age is the verdict data, and a description wording check would
+            // hide games that are right but word their description differently.
+            // The keyword chip keeps shaping the "jakéhokoli věku" view only.
+            familyKeywords: chips.family && childAge == null ? true : undefined,
             withParentsKidsLabel: chips.together || undefined,
             withKidsRatings: chips.kidsRatings || undefined,
             withKidsReviews: chips.kidsReviews || undefined,
@@ -488,10 +496,12 @@ const FamilyKidsPanel = () => {
             <div className={classes.panel}>
                 <h2 className={classes.panelTitle}>Larpy vhodné pro děti</h2>
                 <p className={classes.panelNote}>
-                    Řazeno podle doporučení komunity. Věk dítěte vybereš nahoře — hry bez uvedeného
-                    minimálního věku se při vybraném věku schoovají (věk se nastavuje v editaci hry).
-                    Kliknutím na sérii uvidíš všechny její běhy najednou — recenze a hodnocení jsou
-                    u série celkově, ne po jednotlivých ročnících.
+                    Řazeno podle doporučení komunity. Ve výchozím stavu seznam ukazuje hry, které
+                    mají uvedený minimální věk do 12 let (věk se nastavuje v editaci hry) — s
+                    vybraným věkem rozhoduje věk, ne text popisu. Chip „Zmínka děti/rodina/věk v
+                    popisu“ rozšiřuje výběr u zobrazení „Pro dítě jakéhokoli věku“. Kliknutím na
+                    sérii uvidíš všechny její běhy najednou — recenze a hodnocení jsou u série
+                    celkově, ne po jednotlivých ročnících.
                 </p>
                 {loading && <div className={classes.loading}>Načítám…</div>}
                 <div className={classes.grid}>
