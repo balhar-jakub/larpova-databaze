@@ -551,6 +551,38 @@ describe('game catalog — against the database', () => {
       expect(unratedIdx).toBeGreaterThan(ratedIdx);
     });
 
+    test('kidsVerdict selects a series by the age verdict even without a keyword match', async () => {
+      // An age-verdict series: a stated minimum age, no family keyword in the
+      // description — the keyword view must not carry it, kidsVerdict must.
+      const token = `VekovyVerdikt${fixtureStamp()}`;
+      const series = await prisma.csld_series.create({ data: { name: `${token} série`, added_by: userId } });
+      let gameId: number | null = null;
+      try {
+        const game = await prisma.csld_game.create({
+          data: {
+            name: `${token} bez zmínky`,
+            deleted: false,
+            year: 2026,
+            description: 'Popis bez jakékoli zmínky o rodině.',
+            series_id: series.id,
+            age_from: 10,
+          },
+        });
+        gameId = game.id;
+        const res = await executeQuery(
+          gameCatalogServer!,
+          `query T($filter: GameCatalogFilter) { games { topFamilySeries(offset: 0, limit: 50, filter: $filter) { series { id } } } }`,
+          { filter: { kidsVerdict: true } },
+        );
+        expect(res.errors).toBeUndefined();
+        const ids = (res.data as any).games.topFamilySeries.series.map((x: any) => String(x.id));
+        expect(ids).toContain(String(series.id));
+      } finally {
+        if (gameId != null) await prisma.csld_game.delete({ where: { id: gameId } }).catch(() => undefined);
+        await prisma.csld_series.delete({ where: { id: series.id } }).catch(() => undefined);
+      }
+    });
+
     test('an over-large offset past the whole ladder answers an empty page', async () => {
       const res = await executeQuery(
         gameCatalogServer!,
@@ -747,6 +779,26 @@ describe('game catalog — remaining order and filter branches', () => {
     // unset → no age condition at all
     const unsetWhere = buildCatalogWhere({ childAge: undefined }) as any;
     expect(unsetWhere.AND.find((c: any) => c.AND)).toBeUndefined();
+  });
+
+  test('kidsVerdict matches a stated age within the child age OR a kids-program event', () => {
+    const where = buildCatalogWhere({ kidsVerdict: true }) as any;
+    const or = where.AND.find((c: any) => c.OR) as any;
+    // the age arm defaults to 12 — the /rodiny primary view
+    expect(or.OR).toContainEqual({
+      AND: [{ age_from: { not: null } }, { age_from: { lte: 12 } }],
+    });
+    // the program arm: a non-deleted event with kids_program
+    expect(or.OR).toContainEqual({
+      csld_game_has_event: { some: { event: { kids_program: true, deleted: false } } },
+    });
+    // a selected child age narrows the age arm
+    const withAge = buildCatalogWhere({ kidsVerdict: true, childAge: 7 }) as any;
+    const orAge = (withAge.AND.find((c: any) => c.OR) as any).OR.find((arm: any) => arm.AND) as any;
+    expect(orAge.AND[1]).toEqual({ age_from: { lte: 7 } });
+    // unset → no kidsVerdict condition at all
+    const unset = buildCatalogWhere({ kidsVerdict: undefined }) as any;
+    expect(unset.AND.find((c: any) => c.OR?.[0]?.AND?.[0]?.age_from)).toBeUndefined();
   });
 
   test('latestActivityYearOf takes the max of instalment years and event dates', () => {
