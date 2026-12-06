@@ -111,7 +111,7 @@ model csld_game {
   gallery_url                                     String?
   photo_author                                    String?
   average_rating                                  Float?
-  deleted                                         Boolean?
+  deleted                                         Boolean?               @default(false)
   lang                                            String?                @default("cs") @db.VarChar(32)
   ratingsdisabled                                 Boolean                @default(false)
   commentsdisabled                                Boolean                @default(false)
