@@ -9,7 +9,7 @@
  * Usage:
  *   node scripts/graphql-contract-snapshot.mjs                       # compare against baseline
  *   node scripts/graphql-contract-snapshot.mjs --update                # write/refresh baseline
- *   CSLD_API=https://csld.vezlute.cz/graphql node ...                 # target endpoint
+ *   CSLD_API=https://csld-test.apps.balhar.net/graphql node ...                 # target endpoint
  *
  * Baseline: scripts/__snapshots__/graphql-contract-baseline.json
  * Default target: the TEST instance, never production.
@@ -30,7 +30,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const SNAPSHOT_DIR = join(__dirname, '__snapshots__');
 const BASELINE = join(SNAPSHOT_DIR, 'graphql-contract-baseline.json');
 
-const API = process.env.CSLD_API || 'https://csld.vezlute.cz/graphql';
+const API = process.env.CSLD_API || 'https://csld-test.apps.balhar.net/graphql';
 const UPDATE = process.argv.includes('--update');
 
 /** Volatile fields masked out of every snapshot (shape, not data). */
