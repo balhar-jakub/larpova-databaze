@@ -39,7 +39,7 @@ async function withFake() {
 describe('sendPasswordResetEmail', () => {
   it('sends the reset link in subject and body from the configured address', async () => {
     const { mod, mails } = await withFake();
-    const url = 'https://csld.vezlute.cz/reset-password?token=abc123';
+    const url = 'https://csld-test.apps.balhar.net/reset-password?token=abc123';
     await mod.sendPasswordResetEmail('user@example.cz', url);
 
     expect(mails).toHaveLength(1);
@@ -59,14 +59,14 @@ describe('sendAuthorCommentNotification', () => {
       'author@example.cz',
       'Poslední doušek',
       'komentující',
-      'https://csld.vezlute.cz/game/42',
+      'https://csld-test.apps.balhar.net/game/42',
     );
 
     const mail = mails[0];
     expect(mail.to).toBe('author@example.cz');
     expect(mail.subject).toContain('Poslední doušek');
     expect(mail.html).toContain('komentující');
-    expect(mail.html).toContain('https://csld.vezlute.cz/game/42');
+    expect(mail.html).toContain('https://csld-test.apps.balhar.net/game/42');
   });
 });
 
@@ -76,20 +76,20 @@ describe('sendNewEventNotification', () => {
     await mod.sendNewEventNotification(
       'player@example.cz',
       'Festival larpů',
-      'https://csld.vezlute.cz/event/7',
+      'https://csld-test.apps.balhar.net/event/7',
     );
 
     const mail = mails[0];
     expect(mail.subject).toContain('Festival larpů');
     expect(mail.html).toContain('Festival larpů');
-    expect(mail.html).toContain('https://csld.vezlute.cz/event/7');
+    expect(mail.html).toContain('https://csld-test.apps.balhar.net/event/7');
   });
 });
 
 describe('sendMagicLinkEmail', () => {
   it('sends the one-time link with the 15-minute note', async () => {
     const { mod, mails } = await withFake();
-    const url = 'https://csld.vezlute.cz/magic-link?token=xyz';
+    const url = 'https://csld-test.apps.balhar.net/magic-link?token=xyz';
     await mod.sendMagicLinkEmail('someone@example.cz', url);
 
     const mail = mails[0];

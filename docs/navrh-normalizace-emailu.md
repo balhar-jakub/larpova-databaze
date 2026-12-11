@@ -313,7 +313,7 @@ Testy (API sada, `yarn test:api`, vzor `src/api/src/__tests__/`):
 - Guard pro `userByEmail`: jiná velikost písmen → stejný uživatel (to je ta cesta, která dnes
   vyrábí duplikáty).
 
-Živé ověření na testu `csld.vezlute.cz` (test DB je kopie produkce, takže má stejných 351 řádků):
+Živé ověření na testu `csld-test.apps.balhar.net` (test DB je kopie produkce, takže má stejných 351 řádků):
 
 ```text
 POST /graphql {"query":"query { userByEmail(email: \"Cilkaj@seznam.cz\") { id email } }"}

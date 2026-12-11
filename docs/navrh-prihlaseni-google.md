@@ -144,7 +144,7 @@ Nutné v Google Auth Platform (dřív „OAuth consent screen"):
 - **Scopes:** `openid`, `email`, `profile` = non-sensitive → bez Google review (sensitive/restricted
   scopes by znamenaly ruční schválení a u restricted i bezpečnostní audit).
 - **Klient typu Web** s přesnými redirect URI: `https://larpovadatabaze.cz/auth/google/callback`,
-  `https://www.larpovadatabaze.cz/auth/google/callback`, `https://csld.vezlute.cz/auth/google/callback`,
+  `https://www.larpovadatabaze.cz/auth/google/callback`, `https://csld-test.apps.balhar.net/auth/google/callback`,
   `http://localhost:8080/auth/google/callback` (+ IP adresa boxu, pokud se používá).
 - **Zásady ochrany osobních údajů na webu nejsou** — v repu není žádná stránka ani odkaz v patičce
   (`PageFooter.tsx` má jen copyright, FB a tým). Pro externí aplikaci Google odkaz na zásady
@@ -195,7 +195,7 @@ a publikace consent screen (u non-sensitive scopes bez review, ale ověřit v ko
 - HTTP vrstva: existuje vzor `httpGuards.supertest.test.ts` (express app namísto importu
   `server.ts`) → supertest na `/auth/google/callback` bez platného `state` musí selhat.
 - Guard: Google `sub`/`provider` se nesmí objevit ve veřejném GraphQL typu `User`.
-- Ruční ověření celého flow **v prohlížeči na `csld.vezlute.cz`** (ne jen curl) — po mergi do
+- Ruční ověření celého flow **v prohlížeči na `csld-test.apps.balhar.net`** (ne jen curl) — po mergi do
   `main` se test nasadí sám, produkce je pak ruční „Deploy to Production".
 
 ## Otevřená rozhodnutí (s navrženým defaultem)
@@ -277,7 +277,7 @@ API suite 328 → 347 testů, web 498 → 504.
 
 **Konfigurace, která zbývá (mimo repo):**
 1. V Google Auth Platform založit **Web** OAuth klienta s redirect URI
-   `https://larpovadatabaze.cz/auth/google/callback` a `https://csld.vezlute.cz/auth/google/callback`
+   `https://larpovadatabaze.cz/auth/google/callback` a `https://csld-test.apps.balhar.net/auth/google/callback`
    (+ `http://localhost:8080/auth/google/callback` pro lokál).
 2. Do GitHubu přidat secrets `GOOGLE_CLIENT_ID` a `GOOGLE_CLIENT_SECRET`. Oba deploy workflowy je
    zapíšou do `.env` na serveru (a `GOOGLE_REDIRECT_URI` podle instance) — dokud secret neexistuje,
@@ -300,7 +300,7 @@ nepovinné, ale u 1 157 resp. 1 799 účtů vyplněné — stojí za revizi, jes
 `GOOGLE_CLIENT_SECRET` jsou v repozitáři (23. 10. 13:06 UTC). Nasazení čeká na další deploy:
 test nasazuje každý merge do `main` a produkční workflow je manuální (`workflow_dispatch`).
 Consent screen: External, publikovaná, scopes `openid email profile`; redirect URI
-`https://larpovadatabaze.cz/auth/google/callback`, `https://csld.vezlute.cz/auth/google/callback`,
+`https://larpovadatabaze.cz/auth/google/callback`, `https://csld-test.apps.balhar.net/auth/google/callback`,
 `http://localhost:8080/auth/google/callback`.
 
 **Co zůstává na fázi 2:** propojení/odpojení Google účtu v profilu (GraphQL — dvě kopie schématu +

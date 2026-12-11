@@ -41,5 +41,5 @@ jobs:
 
       - name: Run smoke suite
         env:
-          CSLD_BASE: ${{ github.event_name == 'workflow_dispatch' && (inputs.target == 'production' && 'https://larpovadatabaze.cz' || 'https://csld.vezlute.cz') || 'https://csld.vezlute.cz' }}
+          CSLD_BASE: ${{ github.event_name == 'workflow_dispatch' && (inputs.target == 'production' && 'https://larpovadatabaze.cz' || 'https://csld-test.apps.balhar.net') || 'https://csld-test.apps.balhar.net' }}
         run: node scripts/e2e-smoke.mjs

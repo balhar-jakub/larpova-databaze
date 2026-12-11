@@ -54,7 +54,7 @@ In GA4 → Explore → new **Free form** exploration:
    - optionally `Page path` to see which games the organic inflow lands on.
 4. **Values (metrics)**: `Views` (pageviews), `Active users`, `Sessions`,
    `Views per session`.
-5. **Filter out internal/test traffic**: the test instance `csld.vezlute.cz`
+5. **Filter out internal/test traffic**: the test instance `csld-test.apps.balhar.net`
    deliberately carries no GA tag (per the audit), so no test pageviews reach this
    property; if a Hostname dimension is available, still exclude `hostname` ≠
    `larpovadatabaze.cz` as a belt-and-braces filter.

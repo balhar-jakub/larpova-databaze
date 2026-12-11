@@ -6,6 +6,7 @@ describe('isIndexableHost', () => {
   test('only the production domain is indexable', () => {
     expect(isIndexableHost('larpovadatabaze.cz')).toBe(true)
     expect(isIndexableHost('www.larpovadatabaze.cz')).toBe(true)
+    expect(isIndexableHost('csld-test.apps.balhar.net')).toBe(false)
     expect(isIndexableHost('csld.vezlute.cz')).toBe(false)
     expect(isIndexableHost('ples.vezlute.cz')).toBe(false)
     expect(isIndexableHost('localhost')).toBe(false)
@@ -14,7 +15,7 @@ describe('isIndexableHost', () => {
 
 describe('buildRobotsTxt', () => {
   test('non-indexable hosts get a blanket Disallow and no sitemap', () => {
-    const txt = buildRobotsTxt('csld.vezlute.cz')
+    const txt = buildRobotsTxt('csld-test.apps.balhar.net')
     expect(txt).toBe('User-agent: *\nDisallow: /\n')
     expect(txt).not.toContain('Sitemap:')
   })

@@ -15,7 +15,7 @@
  *
  * Default target: the TEST instance.
  */
-const BASE = (process.env.CSLD_BASE || 'https://csld.vezlute.cz').replace(/\/$/, '');
+const BASE = (process.env.CSLD_BASE || 'https://csld-test.apps.balhar.net').replace(/\/$/, '');
 
 let failed = 0;
 let passed = 0;
