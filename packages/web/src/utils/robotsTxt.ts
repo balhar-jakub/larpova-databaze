@@ -18,7 +18,9 @@ export const INDEXABLE_HOSTS = ['larpovadatabaze.cz', 'www.larpovadatabaze.cz'];
  * PetalSearch were added after the 2026-11-01 audit: neither was disallowed
  * before (only BLEXBot was), and together they accounted for ~34k of 99k
  * requests in the two-week window. Heavy AI/SEO scrapers that render every
- * page (ExaSearchBot ~71k, AIWebIndex ~29k) are listed too.
+ * page (ExaSearchBot ~71k, AIWebIndex ~29k) are listed too. meta-webindexer
+ * was added after the 2026-12-07 audit: 16 689 requests in 7 days (~36 % of
+ * production traffic), including 6 125 POSTs to /graphql.
  */
 export const BLOCKED_CRAWLERS = [
   'AhrefsBot',
@@ -32,6 +34,7 @@ export const BLOCKED_CRAWLERS = [
   'Amazonbot',
   'Applebot-Extended',
   'meta-externalagent',
+  'meta-webindexer',
   'Diffbot',
   'Omgilibot',
   'Timpibot',

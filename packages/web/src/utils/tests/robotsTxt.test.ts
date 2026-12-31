@@ -34,6 +34,15 @@ describe('buildRobotsTxt', () => {
     }
   })
 
+  test('meta-webindexer is disallowed while facebookexternalhit and the wildcard Allow stay allowed', () => {
+    const txt = buildRobotsTxt('larpovadatabaze.cz')
+    expect(BLOCKED_CRAWLERS).toContain('meta-webindexer')
+    expect(txt).toContain('User-agent: meta-webindexer\nDisallow: /')
+    expect(BLOCKED_CRAWLERS).not.toContain('facebookexternalhit')
+    expect(txt).not.toContain('User-agent: facebookexternalhit')
+    expect(txt).toContain('User-agent: *\nAllow: /')
+  })
+
   test('every blocked crawler gets its own User-agent group', () => {
     const txt = buildRobotsTxt('larpovadatabaze.cz')
     for (const agent of BLOCKED_CRAWLERS) {
