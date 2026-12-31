@@ -5,6 +5,13 @@ if (typeof window === 'undefined') {
   };
 }
 
+// Dead legacy game links that carry no game id. The id cannot be derived from
+// the URL, so each slug is mapped explicitly (verified against the production
+// database: the slug is `stripName` of the game's name, the id is its row).
+export const LEGACY_GAME_SLUG_REDIRECTS = {
+  'x-com-nova-krev': 393, // X-COM: Nová krev
+};
+
 // next-plugin-graphql@0.0.2 inlined: it is 8 lines of webpack config that add
 // the graphql-tag loader for .graphql/.gql imports. Inlining it removes an
 // unmaintained dependency from the critical build path.
@@ -41,6 +48,27 @@ const nextConfig = {
   // optimization for local /static/images assets.
   images: {
     unoptimized: true,
+  },
+
+  // Permanent redirects for legacy game URLs whose shape does not map onto the
+  // game-detail rewrites below (they still arrive from old external links and
+  // used to 404):
+  //  - /larp/<slug>/sk/<id> — the Slovak-locale segment; the canonical URL is
+  //    the Czech one /larp/<slug>/cs/<id> (only the id is authoritative).
+  //  - /larp/<slug> — a bare slug without id, mapped via LEGACY_GAME_SLUG_REDIRECTS.
+  async redirects() {
+    return [
+      {
+        source: '/larp/:slug/sk/:id(\\d+)',
+        destination: '/larp/:slug/cs/:id',
+        statusCode: 301,
+      },
+      ...Object.entries(LEGACY_GAME_SLUG_REDIRECTS).map(([slug, id]) => ({
+        source: `/larp/${slug}`,
+        destination: `/larp/${slug}/cs/${id}`,
+        statusCode: 301,
+      })),
+    ];
   },
 
   // Map old next-routes URL patterns to Next.js 14 file-system routing
