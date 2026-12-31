@@ -105,6 +105,30 @@ const main = async () => {
     }
   });
 
+  await check('legacy /larp/<slug>/sk/<id> redirects to the canonical game URL', async () => {
+    const res = await get('/larp/life-on-mars/sk/1430', { ok: [301], redirect: 'manual' });
+    const location = res.headers.get('location') ?? '';
+    if (!location.endsWith('/larp/life-on-mars/cs/1430')) {
+      throw new Error(`expected Location /larp/life-on-mars/cs/1430, got ${location}`);
+    }
+    await res.text();
+    const followed = await get('/larp/life-on-mars/sk/1430', { ok: [200] });
+    const html = await followed.text();
+    if (!/<body/i.test(html)) throw new Error('no <body> element');
+  });
+
+  await check('legacy bare-slug /larp/x-com-nova-krev redirects to the game detail', async () => {
+    const res = await get('/larp/x-com-nova-krev', { ok: [301], redirect: 'manual' });
+    const location = res.headers.get('location') ?? '';
+    if (!location.endsWith('/larp/x-com-nova-krev/cs/393')) {
+      throw new Error(`expected Location /larp/x-com-nova-krev/cs/393, got ${location}`);
+    }
+    await res.text();
+    const followed = await get('/larp/x-com-nova-krev', { ok: [200] });
+    const html = await followed.text();
+    if (!/<body/i.test(html)) throw new Error('no <body> element');
+  });
+
   await check('robots.txt is well-formed (test env: Disallow all)', async () => {
     const res = await get('/robots.txt');
     const txt = await res.text();
